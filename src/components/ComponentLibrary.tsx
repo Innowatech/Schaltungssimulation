@@ -6,6 +6,8 @@ import { ComponentCategory, ComponentMetadata } from '../engine/types';
 interface ComponentLibraryProps {
   onQuickAdd: (type: string) => void;
   onCollapse: () => void;
+  showZeroVolt?: boolean;
+  onToggleShowZeroVolt?: () => void;
 }
 
 const CATEGORY_GROUPS: Array<{ title: string; categories: ComponentCategory[] }> = [
@@ -273,6 +275,8 @@ function renderMiniSchematic(type: string): React.ReactNode {
 export const ComponentLibrary: React.FC<ComponentLibraryProps> = ({
   onQuickAdd,
   onCollapse,
+  showZeroVolt = false,
+  onToggleShowZeroVolt,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const allEntries = ComponentRegistry.getAll();
@@ -372,7 +376,33 @@ export const ComponentLibrary: React.FC<ComponentLibraryProps> = ({
         })}
       </div>
 
-      <div className="px-4 py-2.5 border-t border-[#223044] bg-[#0B111A]/60 text-[11px] text-slate-400 space-y-1">
+      <div className="px-4 py-2.5 border-t border-[#223044] bg-[#0B111A]/60 text-[11px] text-slate-400 space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className="inline-block w-3.5 h-1 rounded-full border border-blue-400/50 shrink-0"
+              style={{
+                backgroundImage:
+                  'repeating-linear-gradient(90deg, #2563EB 0 3px, #F8FAFC 3px 6px)',
+              }}
+            />
+            <span className="truncate">0V DC (bl-ws)</span>
+          </div>
+          {onToggleShowZeroVolt && (
+            <button
+              type="button"
+              onClick={onToggleShowZeroVolt}
+              title="Alle 0V-Anschlüsse & blau-weiße Leitungen ein-/ausblenden"
+              className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors cursor-pointer shrink-0 ${
+                showZeroVolt
+                  ? 'bg-blue-600 text-white border-blue-400'
+                  : 'bg-[#162133] text-slate-300 border-[#243247] hover:border-blue-400/60'
+              }`}
+            >
+              {showZeroVolt ? 'Ein' : 'Aus'}
+            </button>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           <span className="inline-block w-2.5 h-0.5 bg-red-500" />
           <span>24V DC ·</span>

@@ -7,6 +7,8 @@ import {
   SimulationContext,
 } from '../types';
 
+export type TerminalPotentialType = '24v' | '0v';
+
 export class TerminalBlockComponent extends SimComponent {
   public readonly type = 'terminal_block';
   public readonly category: ComponentCategory = 'electric';
@@ -17,11 +19,16 @@ export class TerminalBlockComponent extends SimComponent {
     super(id, label, x, y);
     this.params = {
       outputCount: 10, // 5, 10, 15, 20
+      potentialType: '24v' as TerminalPotentialType,
     };
     this.runtimeState = {
       inputEnergized: false,
       voltage: 0,
     };
+  }
+
+  public getPotentialType(): TerminalPotentialType {
+    return this.params.potentialType === '0v' ? '0v' : '24v';
   }
 
   public getOutputCount(): number {
@@ -31,14 +38,19 @@ export class TerminalBlockComponent extends SimComponent {
 
   public getPorts(): PortDefinition[] {
     const count = this.getOutputCount();
+    const is0V = this.getPotentialType() === '0v';
+    const role = is0V ? '0v' : '24v';
     const ports: PortDefinition[] = [
       {
         id: 'in_24v',
-        label: '+24V IN',
-        description: 'Eingang von Spannungsversorgung',
+        label: is0V ? '0V IN' : '+24V IN',
+        description: is0V
+          ? 'Eingang von 0V-Bezugspotential (blau-weiß)'
+          : 'Eingang von Spannungsversorgung (+24V DC)',
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: role,
         offsetX: 0,
         offsetY: Math.round(this.height / 2),
       },
@@ -54,10 +66,11 @@ export class TerminalBlockComponent extends SimComponent {
       ports.push({
         id: `out_${added + 1}`,
         label: `${added + 1}`,
-        description: `24V Ausgangsklemme ${added + 1}`,
+        description: `${is0V ? '0V' : '24V'} Ausgangsklemme ${added + 1}`,
         domain: 'electrical',
         direction: 'output',
         side: 'top',
+        electricalRole: role,
         offsetX: Math.round(this.width * xRatio),
         offsetY: 0,
       });
@@ -70,10 +83,11 @@ export class TerminalBlockComponent extends SimComponent {
       ports.push({
         id: `out_${added + 1}`,
         label: `${added + 1}`,
-        description: `24V Ausgangsklemme ${added + 1}`,
+        description: `${is0V ? '0V' : '24V'} Ausgangsklemme ${added + 1}`,
         domain: 'electrical',
         direction: 'output',
         side: 'right',
+        electricalRole: role,
         offsetX: this.width,
         offsetY: Math.round(this.height * yRatio),
       });
@@ -86,10 +100,11 @@ export class TerminalBlockComponent extends SimComponent {
       ports.push({
         id: `out_${added + 1}`,
         label: `${added + 1}`,
-        description: `24V Ausgangsklemme ${added + 1}`,
+        description: `${is0V ? '0V' : '24V'} Ausgangsklemme ${added + 1}`,
         domain: 'electrical',
         direction: 'output',
         side: 'bottom',
+        electricalRole: role,
         offsetX: Math.round(this.width * xRatio),
         offsetY: this.height,
       });
@@ -111,6 +126,15 @@ export class TerminalBlockComponent extends SimComponent {
     inputs: Map<string, ElectricalSignal>,
     _context: SimulationContext
   ): Map<string, ElectricalSignal> {
+    if (this.getPotentialType() === '0v') {
+      const outputs = new Map<string, ElectricalSignal>();
+      const count = this.getOutputCount();
+      for (let i = 1; i <= count; i++) {
+        outputs.set(`out_${i}`, ZERO_VOLT);
+      }
+      return outputs;
+    }
+
     const inSig = inputs.get('in_24v') ?? ZERO_VOLT;
     const energized = inSig.energized && this.fault !== 'short_circuit';
 

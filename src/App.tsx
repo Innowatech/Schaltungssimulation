@@ -85,6 +85,22 @@ export default function App() {
     }
   });
 
+  const [showZeroVolt, setShowZeroVolt] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('mechafluid_show_0v') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('mechafluid_show_0v', String(showZeroVolt));
+    } catch {
+      // ignore storage errors
+    }
+  }, [showZeroVolt]);
+
   useEffect(() => {
     document.documentElement.classList.toggle('theme-light', theme === 'light');
     try {
@@ -539,6 +555,28 @@ export default function App() {
     setZoom(0.95);
   }, []);
 
+  const handleToggleShowZeroVolt = useCallback(() => {
+    setShowZeroVolt((prev) => !prev);
+  }, []);
+
+  const handleAutoConnectZeroVolt = useCallback(() => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const res = eng.autoConnectZeroVolt();
+    if (res.missingSupply) {
+      showNotice('Kein 24V DC Netzteil im Schaltplan vorhanden — 0V konnte nicht verbunden werden.');
+      return;
+    }
+    setShowZeroVolt(true);
+    if (res.created > 0) {
+      markModified();
+      forceRefresh();
+      showNotice(`${res.created} Null-Volt-Leitung(en) (blau-weiß) automatisch verbunden.`);
+    } else {
+      showNotice('Alle 0V-Anschlüsse sind bereits verbunden.');
+    }
+  }, [forceRefresh, markModified, showNotice]);
+
   const handleExportJson = useCallback(() => {
     const activeName =
       savedSimulations.find((s) => s.id === activeCircuitId)?.name ?? 'Schaltplan';
@@ -662,6 +700,8 @@ export default function App() {
             prevSnapRef.current = captureEngineSnapshot(engineRef.current);
           }
         }}
+        showZeroVolt={showZeroVolt}
+        onToggleShowZeroVolt={handleToggleShowZeroVolt}
         isRunning={isRunning}
         onToggleRun={() => {
           if (!isRunning && engineRef.current && !prevSnapRef.current) {
@@ -705,6 +745,8 @@ export default function App() {
           <ComponentLibrary
             onQuickAdd={handleQuickAdd}
             onCollapse={() => setShowLibrary(false)}
+            showZeroVolt={showZeroVolt}
+            onToggleShowZeroVolt={handleToggleShowZeroVolt}
           />
         )}
 
@@ -712,6 +754,7 @@ export default function App() {
           <WorkbenchCanvas
             theme={theme}
             viewMode={viewMode}
+            showZeroVolt={showZeroVolt}
             components={components}
             connections={connections}
             selectedComponentId={selectedComponentId}
@@ -870,6 +913,9 @@ export default function App() {
             onTriggerRandomFault={handleTriggerRandomFault}
             onClearAllFaults={handleClearAllFaults}
             onCollapse={() => setShowInspector(false)}
+            showZeroVolt={showZeroVolt}
+            onToggleShowZeroVolt={handleToggleShowZeroVolt}
+            onAutoConnectZeroVolt={handleAutoConnectZeroVolt}
           />
         )}
       </div>

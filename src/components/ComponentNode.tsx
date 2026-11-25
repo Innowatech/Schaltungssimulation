@@ -41,6 +41,7 @@ import {
   ElectricalSignal,
   PortDefinition,
   PortDomain,
+  PortElectricalRole,
 } from '../engine/types';
 
 export interface PendingWireStart {
@@ -48,6 +49,7 @@ export interface PendingWireStart {
   portId: string;
   domain: PortDomain;
   direction: 'input' | 'output';
+  electricalRole?: PortElectricalRole;
 }
 
 interface ComponentNodeProps {
@@ -55,6 +57,7 @@ interface ComponentNodeProps {
   allComponents: SimComponent[];
   isSelected: boolean;
   hideTerminals?: boolean;
+  showZeroVolt?: boolean;
   pendingWire: PendingWireStart | null;
   onStartDrag: (e: React.PointerEvent, componentId: string) => void;
   onSelect: (componentId: string) => void;
@@ -76,6 +79,9 @@ function isPortCompatible(
   if (pending.componentId === componentId && pending.portId === port.id) return false;
   if (pending.domain !== port.domain) return false;
   if (port.domain === 'electrical') {
+    const pendingIs0V = (pending.electricalRole ?? '24v') === '0v';
+    const portIs0V = (port.electricalRole ?? '24v') === '0v';
+    if (pendingIs0V !== portIs0V) return false;
     return !(pending.direction === 'output' && port.direction === 'output');
   }
   return pending.componentId !== componentId && pending.direction !== port.direction;
@@ -104,7 +110,18 @@ function getHeaderGreenLedState(component: SimComponent): {
   }
   if (component instanceof TerminalBlockComponent) {
     const on = Boolean(component.runtimeState.inputEnergized);
-    return { show: true, on, title: on ? '24V Schiene aktiv' : '0V (Inaktiv)' };
+    const is0V = component.getPotentialType() === '0v';
+    return {
+      show: true,
+      on,
+      title: is0V
+        ? on
+          ? '0V Schiene aktiv (bl-ws)'
+          : '0V Offen'
+        : on
+        ? '24V Schiene aktiv'
+        : '0V (Inaktiv)',
+    };
   }
   if (component instanceof SwitchComponent) {
     const on = component.isContactClosed();
@@ -188,6 +205,7 @@ export const ComponentNode: React.FC<ComponentNodeProps> = ({
   allComponents,
   isSelected,
   hideTerminals = false,
+  showZeroVolt = false,
   pendingWire,
   onStartDrag,
   onSelect,
@@ -297,16 +315,21 @@ export const ComponentNode: React.FC<ComponentNodeProps> = ({
     if (component instanceof TerminalBlockComponent) {
       const count = component.getOutputCount();
       const energized = Boolean(component.runtimeState.inputEnergized);
+      const is0V = component.getPotentialType() === '0v';
       return (
         <div className="px-3 py-2 flex flex-col justify-between h-[calc(100%-28px)] text-[11px]">
           <div className="flex items-center justify-between bg-[#0B111A] border border-[#1E2A3B] rounded px-2.5 py-1.5">
-            <span className="text-slate-400">24V Potential</span>
-            <span className={`font-mono font-semibold ${energized ? 'text-red-400' : 'text-slate-500'}`}>
-              {energized ? '24V AKTIV' : '0V'}
+            <span className="text-slate-400">{is0V ? '0V Potential (bl-ws)' : '24V Potential'}</span>
+            <span
+              className={`font-mono font-semibold ${
+                energized ? (is0V ? 'text-blue-400' : 'text-red-400') : 'text-slate-500'
+              }`}
+            >
+              {is0V ? (energized ? '0V AKTIV' : 'Offen') : energized ? '24V AKTIV' : '0V'}
             </span>
           </div>
           <div className="text-[10px] text-slate-400 text-center">
-            {count} Ausgänge (Igel-Layout)
+            {count} Ausgänge ({is0V ? '0V-Schiene' : 'Igel-Layout'})
           </div>
         </div>
       );
@@ -1235,31 +1258,48 @@ export const ComponentNode: React.FC<ComponentNodeProps> = ({
       const totalL = Number(component.runtimeState.totalVolumeLiters ?? 0);
       const totalPulses = Number(component.runtimeState.totalPulses ?? 0);
       const pulseOn = Boolean(component.runtimeState.pulseActive);
-      const ma = Number(component.runtimeState.analogMa ?? 4);
+      const ma = Number(component.runtimeState.analogMa ?? 0);
       const lpp = Number(component.params.litersPerPulse ?? 10);
+      const outputMode = component.getOutputMode();
+      const pulseEnabled = component.isPulseEnabled();
+      const analogEnabled = component.isAnalogEnabled();
+      const modeBadge =
+        outputMode === 'pulse'
+          ? 'Direkt-Impuls'
+          : outputMode === 'analog'
+          ? '4–20mA'
+          : 'Impuls+mA';
 
       return (
         <div className="px-3 py-2 flex flex-col justify-between h-[calc(100%-28px)] text-[10.5px]">
           <div className="flex items-center justify-between bg-[#0B111A] border border-[#1E2A3B] rounded px-2 py-1 font-mono">
             <span className="text-sky-300 font-bold">{Math.round(flow)} L/h</span>
-            <span className="text-emerald-400">{ma.toFixed(1)} mA</span>
+            <span className={analogEnabled ? 'text-emerald-400' : 'text-slate-500'}>
+              {analogEnabled ? `${ma.toFixed(1)} mA` : '4–20mA aus'}
+            </span>
           </div>
 
           <div className="flex items-center justify-between font-mono text-[10px]">
             <span className="text-slate-300">{totalL.toFixed(1)} L ges.</span>
-            <span className="text-slate-400">1 Imp / {lpp} L</span>
+            <span className="text-slate-400">
+              {pulseEnabled ? `1 Imp / ${lpp} L` : modeBadge}
+            </span>
           </div>
 
           <div className="flex items-center justify-between bg-[#0B111A]/80 border border-[#1E2A3B] rounded px-2 py-1">
             <div className="flex items-center gap-1.5">
               <span
                 className={`w-2 h-2 rounded-full ${
-                  pulseOn ? 'bg-red-400 shadow-[0_0_6px_#f87171]' : 'bg-slate-600'
+                  pulseEnabled && pulseOn
+                    ? 'bg-red-400 shadow-[0_0_6px_#f87171]'
+                    : 'bg-slate-600'
                 }`}
               />
-              <span className="text-slate-400 text-[10px]">Kontakte</span>
+              <span className="text-slate-400 text-[10px]">{modeBadge}</span>
             </div>
-            <span className="font-mono text-slate-200 font-semibold">{totalPulses} Imp</span>
+            <span className={`font-mono font-semibold ${pulseEnabled ? 'text-slate-200' : 'text-slate-500'}`}>
+              {pulseEnabled ? `${totalPulses} Imp` : 'Impuls aus'}
+            </span>
           </div>
         </div>
       );
@@ -1531,109 +1571,117 @@ export const ComponentNode: React.FC<ComponentNodeProps> = ({
 
       {renderBody()}
 
-      {!hideTerminals && ports.map((port) => {
-        const sig = component.portSignals.get(port.id);
-        const elecSig = port.domain === 'electrical' ? (sig as ElectricalSignal | undefined) : undefined;
-        const isElecActive = Boolean(elecSig?.energized);
-        const is230VPort =
-          port.id === 'out_230v' ||
-          port.id === 'l_230v' ||
-          Boolean(isElecActive && (elecSig?.voltage ?? 24) >= 100);
-        const isAnalogActive =
-          port.domain === 'analog' && sig && (sig as AnalogSignal).active;
-        const isFluidActive =
-          port.domain === 'fluid' && sig && 'flowRateLph' in sig && sig.flowRateLph > 0;
-        const isAirActive =
-          port.domain === 'air' &&
-          ((component instanceof AirPumpComponent && Boolean(component.runtimeState.running)) ||
-            (component instanceof TankComponent && Boolean(component.runtimeState.aerated)));
+      {!hideTerminals &&
+        ports
+          .filter((port) => showZeroVolt || port.electricalRole !== '0v')
+          .map((port) => {
+            const sig = component.portSignals.get(port.id);
+            const elecSig = port.domain === 'electrical' ? (sig as ElectricalSignal | undefined) : undefined;
+            const isElecActive = Boolean(elecSig?.energized);
+            const isZeroVoltPort = port.domain === 'electrical' && port.electricalRole === '0v';
+            const is230VPort =
+              port.id === 'out_230v' ||
+              port.id === 'l_230v' ||
+              (!isZeroVoltPort && Boolean(isElecActive && (elecSig?.voltage ?? 24) >= 100));
+            const isAnalogActive =
+              port.domain === 'analog' && sig && (sig as AnalogSignal).active;
+            const isFluidActive =
+              port.domain === 'fluid' && sig && 'flowRateLph' in sig && sig.flowRateLph > 0;
+            const isAirActive =
+              port.domain === 'air' &&
+              ((component instanceof AirPumpComponent && Boolean(component.runtimeState.running)) ||
+                (component instanceof TankComponent && Boolean(component.runtimeState.aerated)));
 
-        const isPendingOrigin =
-          pendingWire?.componentId === component.id && pendingWire?.portId === port.id;
-        const isCompatible = isPortCompatible(pendingWire, component.id, port);
+            const isPendingOrigin =
+              pendingWire?.componentId === component.id && pendingWire?.portId === port.id;
+            const isCompatible = isPortCompatible(pendingWire, component.id, port);
 
-        const isLeft = port.side === 'left';
-        const isKatFluidPort =
-          port.id === 'fluid_katholyte' ||
-          (component instanceof TankComponent &&
-            port.domain === 'fluid' &&
-            component.getMedium() === 'katholyte');
-        const isAnoFluidPort =
-          port.id === 'fluid_anolyte' ||
-          (component instanceof TankComponent &&
-            port.domain === 'fluid' &&
-            component.getMedium() === 'anolyte');
+            const isLeft = port.side === 'left';
+            const isKatFluidPort =
+              port.id === 'fluid_katholyte' ||
+              (component instanceof TankComponent &&
+                port.domain === 'fluid' &&
+                component.getMedium() === 'katholyte');
+            const isAnoFluidPort =
+              port.id === 'fluid_anolyte' ||
+              (component instanceof TankComponent &&
+                port.domain === 'fluid' &&
+                component.getMedium() === 'anolyte');
 
-        return (
-          <div
-            key={port.id}
-            style={{
-              left: `${port.offsetX}px`,
-              top: `${port.offsetY}px`,
-            }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 z-30 group"
-          >
-            <button
-              type="button"
-              data-component-id={component.id}
-              data-port-id={port.id}
-              title={`${port.label} — ${port.description ?? ''}`}
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                onPortPointerDown(e, component.id, port);
-              }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-6 h-6 -m-1 rounded-full flex items-center justify-center cursor-crosshair bg-transparent"
-            >
-              <span
-                className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-transform pointer-events-none ${
-                  isPendingOrigin
-                    ? 'scale-125 border-amber-300 bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]'
-                    : isCompatible
-                    ? 'scale-125 border-emerald-300 bg-emerald-500/80 shadow-[0_0_8px_rgba(52,211,153,0.9)] animate-pulse'
-                    : port.domain === 'electrical'
-                    ? isElecActive
-                      ? is230VPort
-                        ? 'border-orange-300 bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.9)]'
-                        : 'border-red-300 bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.85)]'
-                      : is230VPort
-                      ? 'border-orange-400/75 bg-[#0B111A] group-hover:border-orange-400 group-hover:scale-110'
-                      : 'border-slate-400 bg-[#0B111A] group-hover:border-red-400 group-hover:scale-110'
-                    : port.domain === 'analog'
-                    ? isAnalogActive
-                      ? 'border-emerald-200 bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.85)]'
-                      : 'border-emerald-500/70 bg-[#0B111A] group-hover:border-emerald-300 group-hover:scale-110'
-                    : port.domain === 'air'
-                    ? isAirActive
-                      ? 'border-cyan-200 bg-cyan-500 shadow-[0_0_8px_rgba(6,182,212,0.85)]'
-                      : 'border-cyan-500/70 bg-[#0B111A] group-hover:border-cyan-300 group-hover:scale-110'
-                    : isKatFluidPort
-                    ? isFluidActive
-                      ? 'border-emerald-200 bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.85)]'
-                      : 'border-emerald-500/70 bg-[#0B111A] group-hover:border-emerald-300 group-hover:scale-110'
-                    : isAnoFluidPort
-                    ? isFluidActive
-                      ? 'border-yellow-200 bg-yellow-500 shadow-[0_0_8px_rgba(234,179,8,0.85)]'
-                      : 'border-yellow-500/70 bg-[#0B111A] group-hover:border-yellow-300 group-hover:scale-110'
-                    : isFluidActive
-                    ? 'border-blue-200 bg-blue-600 shadow-[0_0_8px_rgba(37,99,235,0.85)]'
-                    : 'border-blue-500/75 bg-[#0B111A] group-hover:border-blue-400 group-hover:scale-110'
-                }`}
+            return (
+              <div
+                key={port.id}
+                style={{
+                  left: `${port.offsetX}px`,
+                  top: `${port.offsetY}px`,
+                }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 z-30 group"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-white/80 pointer-events-none" />
-              </span>
-            </button>
+                <button
+                  type="button"
+                  data-component-id={component.id}
+                  data-port-id={port.id}
+                  title={`${port.label} — ${port.description ?? ''}`}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    onPortPointerDown(e, component.id, port);
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-6 h-6 -m-1 rounded-full flex items-center justify-center cursor-crosshair bg-transparent"
+                >
+                  <span
+                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-transform pointer-events-none ${
+                      isPendingOrigin
+                        ? 'scale-125 border-amber-300 bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]'
+                        : isCompatible
+                        ? 'scale-125 border-emerald-300 bg-emerald-500/80 shadow-[0_0_8px_rgba(52,211,153,0.9)] animate-pulse'
+                        : port.domain === 'electrical'
+                        ? isZeroVoltPort
+                          ? isElecActive
+                            ? 'border-blue-300 bg-gradient-to-br from-blue-600 via-blue-500 to-white shadow-[0_0_8px_rgba(37,99,235,0.85)]'
+                            : 'border-blue-400/75 bg-[#0B111A] group-hover:border-blue-300 group-hover:scale-110'
+                          : isElecActive
+                          ? is230VPort
+                            ? 'border-orange-300 bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.9)]'
+                            : 'border-red-300 bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.85)]'
+                          : is230VPort
+                          ? 'border-orange-400/75 bg-[#0B111A] group-hover:border-orange-400 group-hover:scale-110'
+                          : 'border-slate-400 bg-[#0B111A] group-hover:border-red-400 group-hover:scale-110'
+                        : port.domain === 'analog'
+                        ? isAnalogActive
+                          ? 'border-emerald-200 bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.85)]'
+                          : 'border-emerald-500/70 bg-[#0B111A] group-hover:border-emerald-300 group-hover:scale-110'
+                        : port.domain === 'air'
+                        ? isAirActive
+                          ? 'border-cyan-200 bg-cyan-500 shadow-[0_0_8px_rgba(6,182,212,0.85)]'
+                          : 'border-cyan-500/70 bg-[#0B111A] group-hover:border-cyan-300 group-hover:scale-110'
+                        : isKatFluidPort
+                        ? isFluidActive
+                          ? 'border-emerald-200 bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.85)]'
+                          : 'border-emerald-500/70 bg-[#0B111A] group-hover:border-emerald-300 group-hover:scale-110'
+                        : isAnoFluidPort
+                        ? isFluidActive
+                          ? 'border-yellow-200 bg-yellow-500 shadow-[0_0_8px_rgba(234,179,8,0.85)]'
+                          : 'border-yellow-500/70 bg-[#0B111A] group-hover:border-yellow-300 group-hover:scale-110'
+                        : isFluidActive
+                        ? 'border-blue-200 bg-blue-600 shadow-[0_0_8px_rgba(37,99,235,0.85)]'
+                        : 'border-blue-500/75 bg-[#0B111A] group-hover:border-blue-400 group-hover:scale-110'
+                    }`}
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-white/80 pointer-events-none" />
+                  </span>
+                </button>
 
-            <span
-              className={`absolute top-1/2 -translate-y-1/2 pointer-events-none text-[9px] font-mono font-semibold whitespace-nowrap px-1 rounded bg-[#0B111A]/85 ${
-                isLeft ? 'left-3 text-slate-300' : 'right-3 text-slate-300'
-              }`}
-            >
-              {port.label}
-            </span>
-          </div>
-        );
-      })}
+                <span
+                  className={`absolute top-1/2 -translate-y-1/2 pointer-events-none text-[9px] font-mono font-semibold whitespace-nowrap px-1 rounded bg-[#0B111A]/85 ${
+                    isLeft ? 'left-3' : 'right-3'
+                  } ${isZeroVoltPort ? 'text-blue-300' : 'text-slate-300'}`}
+                >
+                  {port.label}
+                </span>
+              </div>
+            );
+          })}
     </div>
   );
 };

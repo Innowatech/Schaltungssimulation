@@ -33,6 +33,7 @@ import {
   FaultReportItem,
   FluidMedium,
   FluidSignal,
+  PortElectricalRole,
   SerializedCircuit,
   SimulationContext,
 } from './types';
@@ -103,12 +104,19 @@ export class SimulationEngine {
     let dstCompId = toComponentId;
     let dstPortId = toPortId;
 
+    const fromRole: PortElectricalRole = fromPort.electricalRole ?? '24v';
+    const toRole: PortElectricalRole = toPort.electricalRole ?? '24v';
+
     const isElecBridge =
       fromPort.domain === 'electrical' &&
       fromPort.direction === 'input' &&
       toPort.direction === 'input';
 
     if (fromPort.domain === 'electrical') {
+      // 0V (Null-Volt) darf nicht mit +24V oder 230V direkt gebrückt/verbunden werden
+      if ((fromRole === '0v') !== (toRole === '0v')) {
+        return null;
+      }
       // Erlaubt: Ausgang <-> Eingang (auch auf demselben Bauteil) sowie Eingang <-> Eingang (Brücke)
       if (fromPort.direction === 'output' && toPort.direction === 'output') {
         return null;
@@ -170,7 +178,7 @@ export class SimulationEngine {
     this.evaluateInstant();
   }
 
-  /** Entfernt ungültige Verbindungen nach einer Port-Layout-Änderung (z. B. Lanze ausgeschaltet) */
+  /** Entfernt ungültige Verbindungen nach einer Port-Layout-Änderung (z. B. Lanze ausgeschaltet oder Klemmblock auf 0V gestellt) */
   public pruneInvalidConnectionsForComponent(componentId: string): void {
     const comp = this.components.get(componentId);
     if (!comp) return;
@@ -178,6 +186,14 @@ export class SimulationEngine {
     this.connections = this.connections.filter((c) => {
       if (c.fromComponentId === componentId && !validPortIds.has(c.fromPortId)) return false;
       if (c.toComponentId === componentId && !validPortIds.has(c.toPortId)) return false;
+      if (
+        c.domain === 'electrical' &&
+        (c.fromComponentId === componentId || c.toComponentId === componentId)
+      ) {
+        const fromIs0V = this.getPortRole(c.fromComponentId, c.fromPortId) === '0v';
+        const toIs0V = this.getPortRole(c.toComponentId, c.toPortId) === '0v';
+        if (fromIs0V !== toIs0V) return false;
+      }
       return true;
     });
     this.evaluateInstant();
@@ -425,6 +441,98 @@ export class SimulationEngine {
     }
   }
 
+  public getPortRole(compId: string, portId: string): PortElectricalRole {
+    const port = this.components
+      .get(compId)
+      ?.getPorts()
+      .find((p) => p.id === portId);
+    if (port?.electricalRole) return port.electricalRole;
+    if (portId === 'out_0v' || portId === 'a2') return '0v';
+    if (portId === 'out_230v' || portId === 'l_230v') return '230v';
+    return '24v';
+  }
+
+  public isZeroVoltConnection(conn: Connection): boolean {
+    if (conn.domain !== 'electrical') return false;
+    return (
+      this.getPortRole(conn.fromComponentId, conn.fromPortId) === '0v' ||
+      this.getPortRole(conn.toComponentId, conn.toPortId) === '0v'
+    );
+  }
+
+  public autoConnectZeroVolt(): { created: number; missingSupply: boolean } {
+    const supply = Array.from(this.components.values()).find(
+      (c): c is PowerSupply24V => c instanceof PowerSupply24V
+    );
+    if (!supply) {
+      return { created: 0, missingSupply: true };
+    }
+
+    const zeroBlocks = Array.from(this.components.values()).filter(
+      (c): c is TerminalBlockComponent =>
+        c instanceof TerminalBlockComponent && c.getPotentialType() === '0v'
+    );
+
+    let created = 0;
+
+    // 0V-Klemmblöcke ans Netzteil anschließen, falls noch nicht versorgt
+    for (const tb of zeroBlocks) {
+      const hasFeed = this.connections.some(
+        (c) =>
+          c.domain === 'electrical' &&
+          ((c.toComponentId === tb.id && c.toPortId === 'in_24v') ||
+            (c.fromComponentId === tb.id && c.fromPortId === 'in_24v'))
+      );
+      if (!hasFeed) {
+        const added = this.addConnection(supply.id, 'out_0v', tb.id, 'in_24v');
+        if (added) created++;
+      }
+    }
+
+    // Freie Ausgänge auf 0V-Klemmblöcken ermitteln
+    const freeBlockPorts: Array<{ compId: string; portId: string }> = [];
+    for (const tb of zeroBlocks) {
+      const count = tb.getOutputCount();
+      for (let i = 1; i <= count; i++) {
+        const pId = `out_${i}`;
+        const used = this.connections.some(
+          (c) =>
+            (c.fromComponentId === tb.id && c.fromPortId === pId) ||
+            (c.toComponentId === tb.id && c.toPortId === pId)
+        );
+        if (!used) {
+          freeBlockPorts.push({ compId: tb.id, portId: pId });
+        }
+      }
+    }
+
+    // Alle unbeschalteten 0V-Eingänge auf 0V-Klemmblock oder Netzteil 0V verdrahten
+    for (const comp of this.components.values()) {
+      if (comp instanceof TerminalBlockComponent && comp.getPotentialType() === '0v') continue;
+      for (const port of comp.getPorts()) {
+        if (port.domain !== 'electrical' || port.direction !== 'input') continue;
+        if (port.electricalRole !== '0v') continue;
+
+        const alreadyConnected = this.connections.some(
+          (c) =>
+            c.domain === 'electrical' &&
+            ((c.toComponentId === comp.id && c.toPortId === port.id) ||
+              (c.fromComponentId === comp.id && c.fromPortId === port.id))
+        );
+        if (alreadyConnected) continue;
+
+        const source = freeBlockPorts.shift() ?? { compId: supply.id, portId: 'out_0v' };
+        const added = this.addConnection(source.compId, source.portId, comp.id, port.id);
+        if (added) created++;
+      }
+    }
+
+    if (created > 0) {
+      this.evaluateInstant();
+    }
+    return { created, missingSupply: false };
+  }
+
   private isElectricalBridgeConnection(conn: Connection): boolean {
     if (conn.domain !== 'electrical') return false;
     const fromPort = this.components
@@ -444,7 +552,10 @@ export class SimulationEngine {
   private detectShortCircuitedSupplies(): Set<string> {
     const shortedSupplies = new Set<string>();
     const elecConns = this.connections.filter(
-      (c) => c.domain === 'electrical' && c.fault !== 'open_circuit'
+      (c) =>
+        c.domain === 'electrical' &&
+        c.fault !== 'open_circuit' &&
+        !this.isZeroVoltConnection(c)
     );
 
     for (const comp of this.components.values()) {
@@ -579,7 +690,10 @@ export class SimulationEngine {
 
   private computeDownstreamLoadAmps(startCompId: string, startPortId: string): number {
     const elecConns = this.connections.filter(
-      (c) => c.domain === 'electrical' && c.fault !== 'open_circuit'
+      (c) =>
+        c.domain === 'electrical' &&
+        c.fault !== 'open_circuit' &&
+        !this.isZeroVoltConnection(c)
     );
     const visitedComps = new Set<string>();
     const visitedInputNodes = new Set<string>();
@@ -662,7 +776,9 @@ export class SimulationEngine {
     const shortedSupplies = this.detectShortCircuitedSupplies();
     const context = this.getContext(shortedSupplies);
 
-    const electricalConns = this.connections.filter((c) => c.domain === 'electrical');
+    const allElectricalConns = this.connections.filter((c) => c.domain === 'electrical');
+    const electricalConns = allElectricalConns.filter((c) => !this.isZeroVoltConnection(c));
+    const zeroVoltConns = allElectricalConns.filter((c) => this.isZeroVoltConnection(c));
     const analogConns = this.connections.filter((c) => c.domain === 'analog');
 
     const outputElectrical = new Map<string, Map<string, ElectricalSignal>>();
@@ -868,6 +984,86 @@ export class SimulationEngine {
         const sig = outputElectrical.get(conn.fromComponentId)?.get(conn.fromPortId) ?? ZERO_VOLT;
         conn.active = sig.energized;
         conn.voltage = sig.voltage;
+      }
+    }
+
+    // 0V (Null-Volt) Durchgang & aktive Rückleiter auswerten (ohne +24V-Spulenlogik zu beeinflussen)
+    const reachedZeroNodes = new Set<string>();
+    const zeroQueue: Array<{ compId: string; portId: string }> = [];
+    const enqueueZeroNode = (compId: string, portId: string) => {
+      const key = `${compId}:${portId}`;
+      if (reachedZeroNodes.has(key)) return;
+      reachedZeroNodes.add(key);
+      zeroQueue.push({ compId, portId });
+    };
+
+    for (const comp of this.components.values()) {
+      if (comp instanceof PowerSupply24V && Boolean(comp.runtimeState.active)) {
+        enqueueZeroNode(comp.id, 'out_0v');
+      }
+      if (comp instanceof TerminalBlockComponent && comp.getPotentialType() === '0v') {
+        comp.runtimeState.inputEnergized = false;
+        comp.runtimeState.voltage = 0;
+      }
+    }
+
+    while (zeroQueue.length > 0) {
+      const node = zeroQueue.shift()!;
+      for (const conn of zeroVoltConns) {
+        if (conn.fault === 'open_circuit' || conn.fault === 'short_circuit') continue;
+        let otherCompId: string | null = null;
+        let otherPortId: string | null = null;
+        if (conn.fromComponentId === node.compId && conn.fromPortId === node.portId) {
+          otherCompId = conn.toComponentId;
+          otherPortId = conn.toPortId;
+        } else if (conn.toComponentId === node.compId && conn.toPortId === node.portId) {
+          otherCompId = conn.fromComponentId;
+          otherPortId = conn.fromPortId;
+        }
+        if (!otherCompId || !otherPortId) continue;
+
+        enqueueZeroNode(otherCompId, otherPortId);
+
+        const otherComp = this.components.get(otherCompId);
+        if (
+          otherComp instanceof TerminalBlockComponent &&
+          otherComp.getPotentialType() === '0v' &&
+          otherComp.fault !== 'short_circuit'
+        ) {
+          otherComp.runtimeState.inputEnergized = true;
+          otherComp.runtimeState.voltage = 0;
+          for (const tbPort of otherComp.getPorts()) {
+            if (tbPort.domain === 'electrical') {
+              enqueueZeroNode(otherComp.id, tbPort.id);
+            }
+          }
+        }
+      }
+    }
+
+    for (const conn of zeroVoltConns) {
+      if (conn.fault === 'open_circuit' || conn.fault === 'short_circuit') {
+        conn.active = false;
+        conn.voltage = 0;
+        continue;
+      }
+      const bothReached =
+        reachedZeroNodes.has(`${conn.fromComponentId}:${conn.fromPortId}`) &&
+        reachedZeroNodes.has(`${conn.toComponentId}:${conn.toPortId}`);
+      conn.active = bothReached;
+      conn.voltage = 0;
+    }
+
+    for (const comp of this.components.values()) {
+      for (const port of comp.getPorts()) {
+        if (port.domain === 'electrical' && port.electricalRole === '0v') {
+          const isReached = reachedZeroNodes.has(`${comp.id}:${port.id}`);
+          comp.portSignals.set(port.id, {
+            domain: 'electrical',
+            voltage: 0,
+            energized: isReached,
+          });
+        }
       }
     }
 

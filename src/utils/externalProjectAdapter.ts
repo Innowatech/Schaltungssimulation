@@ -152,9 +152,17 @@ export function parseExternalProjectJson(rawText: string): SerializedCircuit | n
         for (const [portKey, targetRef] of Object.entries(item.connections)) {
           if (!targetRef || typeof targetRef !== 'string') continue;
 
+          const portKeyLower = portKey.toLowerCase();
+          const isZeroKey =
+            portKeyLower === 'a2' ||
+            portKeyLower === '0v' ||
+            portKeyLower === 'gnd' ||
+            portKeyLower === 'minus';
+
           // Prüfe, ob das Ziel direkt auf die Spannungsquelle verweist
           const targetLower = targetRef.toLowerCase();
           const isPowerTarget =
+            !isZeroKey &&
             powerSupplyExtId &&
             (targetLower.startsWith(`${powerSupplyExtId.toLowerCase()}.`) ||
               targetLower.includes('power_supply') ||

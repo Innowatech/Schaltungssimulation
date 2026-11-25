@@ -25,6 +25,8 @@ export interface FaultReportItem {
   severity: 'critical' | 'warning';
 }
 
+export type PortElectricalRole = '24v' | '0v' | '230v';
+
 export interface PortDefinition {
   id: string;
   label: string;
@@ -32,6 +34,8 @@ export interface PortDefinition {
   domain: PortDomain;
   direction: PortDirection;
   side: PortSide;
+  /** Elektrische Rolle für Polaritätsprüfung und 0V-Ausblendung */
+  electricalRole?: PortElectricalRole;
   /** X offset in pixels relative to component top-left */
   offsetX: number;
   /** Y offset in pixels relative to component top-left */

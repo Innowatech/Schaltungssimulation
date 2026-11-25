@@ -16,6 +16,7 @@ import { OfflineIndicator } from './OfflineIndicator';
 interface WorkbenchCanvasProps {
   theme: 'dark' | 'light';
   viewMode?: 'schematic' | 'animation';
+  showZeroVolt?: boolean;
   components: SimComponent[];
   connections: Connection[];
   selectedComponentId: string | null;
@@ -44,6 +45,7 @@ const DRAG_THRESHOLD_PX = 5;
 export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
   theme,
   viewMode = 'schematic',
+  showZeroVolt = false,
   components,
   connections,
   selectedComponentId,
@@ -121,6 +123,13 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
   useEffect(() => {
     setConfirmDisconnectId(null);
   }, [selectedConnectionId]);
+
+  useEffect(() => {
+    if (!showZeroVolt && pendingWire?.electricalRole === '0v') {
+      setPendingWire(null);
+      wireDragRef.current = null;
+    }
+  }, [showZeroVolt, pendingWire]);
 
   const screenToWorld = (clientX: number, clientY: number) => {
     const rect = containerRef.current?.getBoundingClientRect();
@@ -247,7 +256,9 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
                 !(targetCompId === wDrag.sourceComponentId && targetPort.id === wDrag.sourcePort.id) &&
                 targetPort.domain === wDrag.sourcePort.domain &&
                 (targetPort.domain === 'electrical'
-                  ? !(targetPort.direction === 'output' && wDrag.sourcePort.direction === 'output')
+                  ? ((targetPort.electricalRole ?? '24v') === '0v') ===
+                      ((wDrag.sourcePort.electricalRole ?? '24v') === '0v') &&
+                    !(targetPort.direction === 'output' && wDrag.sourcePort.direction === 'output')
                   : targetCompId !== wDrag.sourceComponentId &&
                     targetPort.direction !== wDrag.sourcePort.direction)
               ) {
@@ -389,7 +400,9 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
       !(pendingWire.componentId === componentId && pendingWire.portId === port.id) &&
       pendingWire.domain === port.domain &&
       (port.domain === 'electrical'
-        ? !(pendingWire.direction === 'output' && port.direction === 'output')
+        ? ((pendingWire.electricalRole ?? '24v') === '0v') ===
+            ((port.electricalRole ?? '24v') === '0v') &&
+          !(pendingWire.direction === 'output' && port.direction === 'output')
         : pendingWire.componentId !== componentId && pendingWire.direction !== port.direction);
 
     if (isCompatiblePending && pendingWire) {
@@ -413,6 +426,7 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
       portId: port.id,
       domain: port.domain,
       direction: port.direction,
+      electricalRole: port.electricalRole,
     });
 
     wireDragRef.current = {
@@ -434,10 +448,40 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
     return components.filter((c) => !hiddenTypes.has(c.type));
   }, [components, isAnimationMode]);
 
+  const allCompById = useMemo(
+    () => new Map(components.map((c) => [c.id, c])),
+    [components]
+  );
+
+  const isZeroVoltConn = (conn: Connection): boolean => {
+    if (conn.domain !== 'electrical') return false;
+    const fromPort = allCompById
+      .get(conn.fromComponentId)
+      ?.getPorts()
+      .find((p) => p.id === conn.fromPortId);
+    const toPort = allCompById
+      .get(conn.toComponentId)
+      ?.getPorts()
+      .find((p) => p.id === conn.toPortId);
+    return (
+      fromPort?.electricalRole === '0v' ||
+      toPort?.electricalRole === '0v' ||
+      conn.fromPortId === 'out_0v' ||
+      conn.toPortId === 'out_0v' ||
+      conn.fromPortId === 'a2' ||
+      conn.toPortId === 'a2'
+    );
+  };
+
   const visibleConnections = useMemo(() => {
-    if (!isAnimationMode) return connections;
-    return connections.filter((c) => c.domain === 'fluid' || c.domain === 'air');
-  }, [connections, isAnimationMode]);
+    if (isAnimationMode) {
+      return connections.filter((c) => c.domain === 'fluid' || c.domain === 'air');
+    }
+    if (!showZeroVolt) {
+      return connections.filter((c) => !isZeroVoltConn(c));
+    }
+    return connections;
+  }, [connections, isAnimationMode, showZeroVolt, allCompById]);
 
   const compMap = useMemo(
     () => new Map(visibleComponents.map((c) => [c.id, c])),
@@ -673,6 +717,67 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
 
             if (conn.domain === 'electrical') {
               const energized = conn.active;
+              const isZeroVolt = isZeroVoltConn(conn);
+              if (isZeroVolt) {
+                return (
+                  <g
+                    key={conn.id}
+                    onMouseEnter={() => setHoveredConnId(conn.id)}
+                    onMouseLeave={() => setHoveredConnId(null)}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectConnection(conn.id);
+                    }}
+                    className="cursor-pointer"
+                  >
+                    <path d={d} fill="none" stroke="transparent" strokeWidth={14} />
+
+                    {energized && (
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke="#3B82F6"
+                        strokeOpacity={0.25}
+                        strokeWidth={7.5}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    )}
+
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={
+                        isSelected
+                          ? '#F59E0B'
+                          : energized
+                          ? '#2563EB'
+                          : isHovered
+                          ? '#60A5FA'
+                          : isLight
+                          ? '#3B82F6'
+                          : '#1D4ED8'
+                      }
+                      strokeWidth={isSelected ? 3.5 : energized ? 2.8 : 2.4}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke="#F8FAFC"
+                      strokeOpacity={energized ? 0.95 : 0.72}
+                      strokeWidth={1.8}
+                      strokeDasharray="6 6"
+                      strokeLinejoin="round"
+                      className="pointer-events-none"
+                    />
+                  </g>
+                );
+              }
+
               const is230V =
                 (conn.voltage ?? 0) >= 100 ||
                 conn.fromPortId === 'out_230v' ||
@@ -1089,7 +1194,9 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
               fill="none"
               stroke={
                 pendingWire.domain === 'electrical'
-                  ? '#F87171'
+                  ? pendingWire.electricalRole === '0v'
+                    ? '#3B82F6'
+                    : '#F87171'
                   : pendingWire.domain === 'analog'
                   ? '#34D399'
                   : pendingWire.domain === 'air'
@@ -1111,6 +1218,7 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
               allComponents={visibleComponents}
               isSelected={selectedComponentId === comp.id}
               hideTerminals={isAnimationMode}
+              showZeroVolt={showZeroVolt && !isAnimationMode}
               pendingWire={isAnimationMode ? null : pendingWire}
               onStartDrag={handleStartDragComponent}
               onSelect={(id) => {
@@ -1180,7 +1288,9 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
           <Unlink className="w-3.5 h-3.5 text-amber-400" />
           <span>
             {pendingWire.domain === 'electrical'
-              ? 'Elektrische Leitung: Zielklemme oder weiteren Eingang zum Brücken anklicken'
+              ? pendingWire.electricalRole === '0v'
+                ? '0V Null-Volt-Leitung (blau-weiß): Kompatiblen 0V-Anschluss anklicken'
+                : 'Elektrische Leitung: Zielklemme oder weiteren Eingang zum Brücken anklicken'
               : pendingWire.domain === 'analog'
               ? 'Analogsignal (4–20mA / 0–10V): Kompatiblen Analogeingang anklicken'
               : pendingWire.domain === 'air'

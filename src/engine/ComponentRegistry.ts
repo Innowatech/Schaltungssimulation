@@ -85,7 +85,7 @@ ComponentRegistry.register(
     shortDescription: 'Versorgt Steuerstromkreise mit +24V DC (mit Ein/Aus-Schalter)',
     category: 'electric',
     width: 160,
-    height: 96,
+    height: 104,
     defaultLabelPrefix: 'G1 24V DC',
   },
   (id, label, x, y) => new PowerSupply24V(id, label, x, y)
@@ -150,7 +150,7 @@ ComponentRegistry.register(
     shortDescription: 'Grüne Signallampe (Eingang +24V DC, 0V intern vorausgesetzt)',
     category: 'electric',
     width: 148,
-    height: 104,
+    height: 112,
     defaultLabelPrefix: 'H1 Leuchtmelder',
   },
   (id, label, x, y) => new IndicatorLampComponent(id, label, x, y, 'green')
@@ -163,7 +163,7 @@ ComponentRegistry.register(
     shortDescription: 'Rote Signallampe (Eingang +24V DC, 0V intern vorausgesetzt)',
     category: 'electric',
     width: 148,
-    height: 104,
+    height: 112,
     defaultLabelPrefix: 'H2 Leuchtmelder',
   },
   (id, label, x, y) => new IndicatorLampComponent(id, label, x, y, 'red')
@@ -176,7 +176,7 @@ ComponentRegistry.register(
     shortDescription: 'Multifunktion E/R/Ws/Wa/Es/Wu/Bp, 7 Zeitbereiche (1s–100h), A1/B1/15-16-18',
     category: 'relay',
     width: 208,
-    height: 172,
+    height: 184,
     defaultLabelPrefix: 'K1 E1ZM10',
   },
   (id, label, x, y) => new TimerRelayComponent(id, label, x, y)
@@ -189,7 +189,7 @@ ComponentRegistry.register(
     shortDescription: 'Spule A1 mit 2x Wechsler (11-12-14 & 21-22-24)',
     category: 'relay',
     width: 200,
-    height: 168,
+    height: 182,
     defaultLabelPrefix: 'K2 Hilfsrelais',
   },
   (id, label, x, y) => new ContactorRelayComponent(id, label, x, y)
@@ -203,7 +203,7 @@ ComponentRegistry.register(
     shortDescription: 'Misst Stromstärke (A) und wandelt in 4–20mA / 0–10V',
     category: 'logic',
     width: 196,
-    height: 140,
+    height: 148,
     defaultLabelPrefix: 'T1 Stromwandler',
   },
   (id, label, x, y) => new CurrentTransformerComponent(id, label, x, y)
@@ -216,7 +216,7 @@ ComponentRegistry.register(
     shortDescription: 'Wandelt 0–10V / 0–24V ↔ 4–20mA inkl. 24V-Grenzwert',
     category: 'logic',
     width: 204,
-    height: 160,
+    height: 168,
     defaultLabelPrefix: 'U1 Messumformer',
   },
   (id, label, x, y) => new SignalTransmitterComponent(id, label, x, y)
@@ -229,7 +229,7 @@ ComponentRegistry.register(
     shortDescription: 'Ausgang Q = 24V wenn I1 UND I2 aktiv sind',
     category: 'logic',
     width: 166,
-    height: 112,
+    height: 124,
     defaultLabelPrefix: 'D1 AND',
   },
   (id, label, x, y) => new LogicGateComponent(id, 'AND', label, x, y)
@@ -242,7 +242,7 @@ ComponentRegistry.register(
     shortDescription: 'Ausgang Q = 24V wenn I1 ODER I2 aktiv ist',
     category: 'logic',
     width: 166,
-    height: 112,
+    height: 124,
     defaultLabelPrefix: 'D2 OR',
   },
   (id, label, x, y) => new LogicGateComponent(id, 'OR', label, x, y)
@@ -255,7 +255,7 @@ ComponentRegistry.register(
     shortDescription: 'Invertiert Eingang I1 (0V → 24V, 24V → 0V)',
     category: 'logic',
     width: 166,
-    height: 112,
+    height: 124,
     defaultLabelPrefix: 'D3 NOT',
   },
   (id, label, x, y) => new LogicGateComponent(id, 'NOT', label, x, y)
@@ -310,7 +310,7 @@ ComponentRegistry.register(
     shortDescription: 'Produziert Anolyt (Gelb) & Katholyte (Grün) getrennt + Hand-Stopp',
     category: 'fluid',
     width: 216,
-    height: 176,
+    height: 192,
     defaultLabelPrefix: 'P1 Erzeuger',
   },
   (id, label, x, y) => new GeneratorComponent(id, label, x, y)
@@ -336,7 +336,7 @@ ComponentRegistry.register(
     shortDescription: 'DDA 17-7 bis 200-4 · Manuell / Kontakt-Impuls / 4–20mA Analogprofil',
     category: 'fluid',
     width: 220,
-    height: 186,
+    height: 204,
     defaultLabelPrefix: 'P2 DDA-Pumpe',
   },
   (id, label, x, y) => new DosingPumpComponent(id, label, x, y)
@@ -349,7 +349,7 @@ ComponentRegistry.register(
     shortDescription: 'Rohwasser-Volumenstrom (L/h & m³/h) zur Impfung',
     category: 'fluid',
     width: 196,
-    height: 124,
+    height: 132,
     defaultLabelPrefix: 'W1 Hauptleitung',
   },
   (id, label, x, y) => new MainWaterLineComponent(id, label, x, y)
@@ -359,10 +359,10 @@ ComponentRegistry.register(
   {
     type: 'water_meter',
     name: 'Kontakt-Wasserzähler',
-    shortDescription: 'Misst Durchfluss, zählt Volumen & sendet 24V-Impulse / 4–20mA',
+    shortDescription: 'Misst Durchfluss, zählt Volumen & sendet Kontakt-Impulse / 4–20mA',
     category: 'sensor',
     width: 208,
-    height: 152,
+    height: 164,
     defaultLabelPrefix: 'B3 Wasserzähler',
   },
   (id, label, x, y) => new WaterMeterComponent(id, label, x, y)
@@ -401,7 +401,7 @@ ComponentRegistry.register(
     shortDescription: 'Schaltet Eingang P zwischen Ausgang A (NC) und B (NO, z. B. Gulli)',
     category: 'fluid',
     width: 196,
-    height: 136,
+    height: 148,
     defaultLabelPrefix: 'Y1 3/2-Ventil',
   },
   (id, label, x, y) => new SolenoidValve32Component(id, label, x, y)
@@ -414,7 +414,7 @@ ComponentRegistry.register(
     shortDescription: 'Absperrventil P → A mit einstellbarem Durchfluss (NC / NO)',
     category: 'fluid',
     width: 186,
-    height: 124,
+    height: 136,
     defaultLabelPrefix: 'Y2 2/2-Ventil',
   },
   (id, label, x, y) => new SolenoidValve22Component(id, label, x, y)
@@ -440,7 +440,7 @@ ComponentRegistry.register(
     shortDescription: 'Entnimmt bei 24V Ansteuerung X Liter/Stunde aus einem Tank',
     category: 'fluid',
     width: 188,
-    height: 128,
+    height: 140,
     defaultLabelPrefix: 'V1 Verbraucher',
   },
   (id, label, x, y) => new DrainConsumerComponent(id, label, x, y)

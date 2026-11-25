@@ -1,8 +1,14 @@
 # Changelog — AnlagenSim (Mechatronik & Fluidik Baukasten)
 
-Alle Änderungen an diesem Projekt werden fortlaufend mit den Versionsnummern `1.0` bis `1.19` usw. dokumentiert.
+Alle Änderungen an diesem Projekt werden fortlaufend mit den Versionsnummern `1.0` bis `1.20` usw. dokumentiert.
 
-## [1.19] — Aktuelle Version
+## [1.20] — Aktuelle Version
+### Hinzugefügt & Behoben
+- **Wasserzähler Direkt-Impuls an DDA & Ausgangs-Modus**: Der Kontakt-Impulsausgang (`Impuls`) arbeitet jetzt direkt auch ohne externe `+24V`-Hilfsversorgung und steuert die Grundfos DDA im Impulsbetrieb zuverlässig an. Über die neue Einstellung „Ausgangs-Modus“ lässt sich gezielt **Direkter Kontakt-Impuls (ohne 4–20 mA)**, **Nur 4–20 mA** oder **Impuls + 4–20 mA** wählen.
+- **0V (Null-Volt) Klemmen & blau-weiße Verdrahtung**: Alle 24V-Bauteile, Klemmblöcke (umschaltbar `+24V` / `0V`) sowie das `24V DC Netzteil` (`0V`-Klemme) unterstützen jetzt normgerechte `0V`-Rückleiter in **blau-weiß** inkl. Polaritätsschutz.
+- **Zentrale 0V-Steuerung (`0V Ein/Aus`)**: Alle `0V`-Anschlüsse und blau-weißen Leitungen lassen sich zentral in der Kopfleiste, in der Bibliothek oder im Inspektor für einen übersichtlichen Aufbau ausblenden, wieder einblenden oder automatisch mit `0V` verdrahten.
+
+## [1.19]
 ### Verbessert (Anlagenbau-Schaltplan PDF)
 - **EPLAN-/DIN-Layout**: Grüner Rahmen mit `0..9`-Spaltenleiste oben und kompaktem Schriftfeld (`Datum`, `Stand`, `Norm`, `AnlagenSim`, `Copyright © 2026 #MAT`, `Blatt X von Y`).
 - **Deckblatt ohne Prüfhinweis-Box & eure Aderfarben**: Zeigt direkt Anlagentyp, Spannungsversorgung, Aderfarbencode (`+24 V DC = blau`, `0 V DC = blau-weiß`), Klemmleisten-Übersicht und Stückliste (BOM).

@@ -147,8 +147,20 @@ export class TankComponent extends SimComponent {
           domain: 'electrical',
           direction: 'input',
           side: 'left',
+          electricalRole: '24v',
           offsetX: 0,
           offsetY: 50,
+        },
+        {
+          id: 'a2',
+          label: '0V',
+          description: 'Null-Volt Rückleiter 0V DC (blau-weiß)',
+          domain: 'electrical',
+          direction: 'input',
+          side: 'left',
+          electricalRole: '0v',
+          offsetX: 0,
+          offsetY: 82,
         },
         {
           id: 'min_out',
@@ -362,8 +374,20 @@ export class FloatProbeComponent extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 36,
+        offsetY: 44,
+      },
+      {
+        id: 'a2',
+        label: '0V',
+        description: 'Null-Volt Rückleiter 0V DC (blau-weiß)',
+        domain: 'electrical',
+        direction: 'input',
+        side: 'left',
+        electricalRole: '0v',
+        offsetX: 0,
+        offsetY: 96,
       },
       {
         id: 'min_out',
@@ -454,7 +478,7 @@ export class GeneratorComponent extends SimComponent {
   public readonly type = 'generator';
   public readonly category: ComponentCategory = 'fluid';
   public readonly width = 216;
-  public readonly height = 176;
+  public readonly height = 192;
 
   constructor(id: string, label = 'P1 Erzeuger-Anlage', x = 0, y = 0) {
     super(id, label, x, y);
@@ -495,8 +519,9 @@ export class GeneratorComponent extends SimComponent {
               domain: 'electrical',
               direction: 'input',
               side: 'left',
+              electricalRole: '24v',
               offsetX: 0,
-              offsetY: 48,
+              offsetY: 44,
             },
             {
               id: 'max_in',
@@ -505,8 +530,9 @@ export class GeneratorComponent extends SimComponent {
               domain: 'electrical',
               direction: 'input',
               side: 'left',
+              electricalRole: '24v',
               offsetX: 0,
-              offsetY: 90,
+              offsetY: 80,
             },
             {
               id: 'lock_in',
@@ -515,8 +541,20 @@ export class GeneratorComponent extends SimComponent {
               domain: 'electrical',
               direction: 'input',
               side: 'left',
+              electricalRole: '24v',
               offsetX: 0,
-              offsetY: 134,
+              offsetY: 116,
+            },
+            {
+              id: 'a2',
+              label: '0V',
+              description: 'Null-Volt Rückleiter 0V DC (blau-weiß)',
+              domain: 'electrical',
+              direction: 'input',
+              side: 'left',
+              electricalRole: '0v',
+              offsetX: 0,
+              offsetY: 156,
             },
           ]
         : [
@@ -527,8 +565,9 @@ export class GeneratorComponent extends SimComponent {
               domain: 'electrical',
               direction: 'input',
               side: 'left',
+              electricalRole: '24v',
               offsetX: 0,
-              offsetY: 56,
+              offsetY: 52,
             },
             {
               id: 'lock_in',
@@ -537,8 +576,20 @@ export class GeneratorComponent extends SimComponent {
               domain: 'electrical',
               direction: 'input',
               side: 'left',
+              electricalRole: '24v',
               offsetX: 0,
-              offsetY: 118,
+              offsetY: 100,
+            },
+            {
+              id: 'a2',
+              label: '0V',
+              description: 'Null-Volt Rückleiter 0V DC (blau-weiß)',
+              domain: 'electrical',
+              direction: 'input',
+              side: 'left',
+              electricalRole: '0v',
+              offsetX: 0,
+              offsetY: 152,
             },
           ];
 
@@ -648,7 +699,7 @@ export class SolenoidValve32Component extends SimComponent {
   public readonly type = 'valve_32';
   public readonly category: ComponentCategory = 'fluid';
   public readonly width = 196;
-  public readonly height = 136;
+  public readonly height = 148;
 
   constructor(id: string, label = 'Y1 3/2-Magnetventil', x = 0, y = 0) {
     super(id, label, x, y);
@@ -669,8 +720,20 @@ export class SolenoidValve32Component extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
         offsetY: 40,
+      },
+      {
+        id: 'a2',
+        label: 'A2 (0V)',
+        description: 'Spulenanschluss 0V DC (blau-weiß)',
+        domain: 'electrical',
+        direction: 'input',
+        side: 'left',
+        electricalRole: '0v',
+        offsetX: 0,
+        offsetY: 74,
       },
       {
         id: 'fluid_p',
@@ -680,7 +743,7 @@ export class SolenoidValve32Component extends SimComponent {
         direction: 'input',
         side: 'left',
         offsetX: 0,
-        offsetY: 100,
+        offsetY: 116,
       },
       {
         id: 'fluid_a',
@@ -748,7 +811,7 @@ export class SolenoidValve22Component extends SimComponent {
   public readonly type = 'valve_22';
   public readonly category: ComponentCategory = 'fluid';
   public readonly width = 186;
-  public readonly height = 124;
+  public readonly height = 136;
 
   constructor(id: string, label = 'Y2 2/2-Magnetventil', x = 0, y = 0) {
     super(id, label, x, y);
@@ -772,8 +835,20 @@ export class SolenoidValve22Component extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
         offsetY: 36,
+      },
+      {
+        id: 'a2',
+        label: 'A2 (0V)',
+        description: 'Spulenanschluss 0V DC (blau-weiß)',
+        domain: 'electrical',
+        direction: 'input',
+        side: 'left',
+        electricalRole: '0v',
+        offsetX: 0,
+        offsetY: 70,
       },
       {
         id: 'fluid_in',
@@ -783,7 +858,7 @@ export class SolenoidValve22Component extends SimComponent {
         direction: 'input',
         side: 'left',
         offsetX: 0,
-        offsetY: 88,
+        offsetY: 106,
       },
       {
         id: 'fluid_out',
@@ -847,7 +922,7 @@ export class DrainConsumerComponent extends SimComponent {
   public readonly type = 'drain_consumer';
   public readonly category: ComponentCategory = 'fluid';
   public readonly width = 188;
-  public readonly height = 128;
+  public readonly height = 140;
 
   constructor(id: string, label = 'V1 Verbraucher / Ablauf', x = 0, y = 0) {
     super(id, label, x, y);
@@ -870,8 +945,20 @@ export class DrainConsumerComponent extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 44,
+        offsetY: 40,
+      },
+      {
+        id: 'a2',
+        label: '0V',
+        description: 'Null-Volt Rückleiter 0V DC (blau-weiß)',
+        domain: 'electrical',
+        direction: 'input',
+        side: 'left',
+        electricalRole: '0v',
+        offsetX: 0,
+        offsetY: 74,
       },
       {
         id: 'fluid_in',
@@ -881,7 +968,7 @@ export class DrainConsumerComponent extends SimComponent {
         direction: 'input',
         side: 'left',
         offsetX: 0,
-        offsetY: 96,
+        offsetY: 110,
       },
     ];
   }
@@ -962,7 +1049,7 @@ export class MainWaterLineComponent extends SimComponent {
   public readonly type = 'main_water_line';
   public readonly category: ComponentCategory = 'fluid';
   public readonly width = 196;
-  public readonly height = 124;
+  public readonly height = 132;
 
   constructor(id: string, label = 'W1 Hauptleitung', x = 0, y = 0) {
     super(id, label, x, y);
@@ -987,8 +1074,20 @@ export class MainWaterLineComponent extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 50,
+        offsetY: 44,
+      },
+      {
+        id: 'a2',
+        label: '0V',
+        description: 'Null-Volt Rückleiter 0V DC (blau-weiß)',
+        domain: 'electrical',
+        direction: 'input',
+        side: 'left',
+        electricalRole: '0v',
+        offsetX: 0,
+        offsetY: 88,
       },
       {
         id: 'fluid_out',
@@ -998,7 +1097,7 @@ export class MainWaterLineComponent extends SimComponent {
         direction: 'output',
         side: 'right',
         offsetX: this.width,
-        offsetY: 74,
+        offsetY: 72,
       },
     ];
   }
@@ -1027,11 +1126,13 @@ export class MainWaterLineComponent extends SimComponent {
   }
 }
 
+export type WaterMeterOutputMode = 'pulse' | 'analog' | 'both';
+
 export class WaterMeterComponent extends SimComponent {
   public readonly type = 'water_meter';
   public readonly category: ComponentCategory = 'sensor';
   public readonly width = 208;
-  public readonly height = 152;
+  public readonly height = 164;
 
   constructor(id: string, label = 'B2 Wasserzähler', x = 0, y = 0) {
     super(id, label, x, y);
@@ -1039,9 +1140,11 @@ export class WaterMeterComponent extends SimComponent {
       litersPerPulse: 10,
       pulseDurationSec: 0.5,
       maxFlowLph: 10000,
+      outputMode: 'pulse' as WaterMeterOutputMode,
+      require24V: false,
     };
     this.runtimeState = {
-      powered: false,
+      powered: true,
       currentFlowLph: 0,
       totalVolumeLiters: 0,
       pulseAccumulatorLiters: 0,
@@ -1049,8 +1152,24 @@ export class WaterMeterComponent extends SimComponent {
       lastStepPulses: 0,
       pulseActive: false,
       pulseTimerRemaining: 0,
-      analogMa: 4,
+      analogMa: 0,
     };
+  }
+
+  public getOutputMode(): WaterMeterOutputMode {
+    const raw = this.params.outputMode as WaterMeterOutputMode | undefined;
+    if (raw === 'pulse' || raw === 'analog' || raw === 'both') return raw;
+    return 'pulse';
+  }
+
+  public isPulseEnabled(): boolean {
+    const mode = this.getOutputMode();
+    return mode === 'pulse' || mode === 'both';
+  }
+
+  public isAnalogEnabled(): boolean {
+    const mode = this.getOutputMode();
+    return mode === 'analog' || mode === 'both';
   }
 
   public getPorts(): PortDefinition[] {
@@ -1058,12 +1177,24 @@ export class WaterMeterComponent extends SimComponent {
       {
         id: 'v24_in',
         label: '+24V',
-        description: 'Hilfsspannung für Kontakt-Impulsausgang (+24V)',
+        description: 'Optionale Hilfsspannung +24V für aktiven Impulsausgang',
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 46,
+        offsetY: 42,
+      },
+      {
+        id: 'a2',
+        label: '0V',
+        description: 'Null-Volt Rückleiter 0V DC (blau-weiß)',
+        domain: 'electrical',
+        direction: 'input',
+        side: 'left',
+        electricalRole: '0v',
+        offsetX: 0,
+        offsetY: 76,
       },
       {
         id: 'fluid_in',
@@ -1073,22 +1204,23 @@ export class WaterMeterComponent extends SimComponent {
         direction: 'input',
         side: 'left',
         offsetX: 0,
-        offsetY: 106,
+        offsetY: 122,
       },
       {
         id: 'pulse_out',
         label: 'Impuls',
-        description: 'Kontakt-Impulsausgang (+24V pro X Liter)',
+        description: 'Kontakt-Impulsausgang (pro X Liter → DDA Impuls)',
         domain: 'electrical',
         direction: 'output',
         side: 'right',
+        electricalRole: '24v',
         offsetX: this.width,
         offsetY: 46,
       },
       {
         id: 'analog_out',
         label: '4–20mA',
-        description: 'Durchfluss-Normsignal 4–20 mA',
+        description: 'Durchfluss-Normsignal 4–20 mA (wenn aktiviert)',
         domain: 'analog',
         direction: 'output',
         side: 'right',
@@ -1116,6 +1248,13 @@ export class WaterMeterComponent extends SimComponent {
     return [['fluid_in', 'fluid_out']];
   }
 
+  private isContactPowered(inputs: Map<string, ElectricalSignal>): boolean {
+    if (this.fault === 'short_circuit') return false;
+    const require24V = Boolean(this.params.require24V);
+    if (!require24V) return true;
+    return Boolean(inputs.get('v24_in')?.energized);
+  }
+
   public stepTime(
     inputs: Map<string, ElectricalSignal>,
     dtSimSeconds: number,
@@ -1124,12 +1263,21 @@ export class WaterMeterComponent extends SimComponent {
     const flow = Math.max(0, Number(this.runtimeState.currentFlowLph ?? 0));
     const litersPerPulse = Math.max(0.1, Number(this.params.litersPerPulse ?? 10));
     const pulseDur = Math.max(0.1, Number(this.params.pulseDurationSec ?? 0.5));
-    const powered = Boolean(inputs.get('v24_in')?.energized) && this.fault !== 'short_circuit';
+    const powered = this.isContactPowered(inputs);
+    const pulseEnabled = this.isPulseEnabled();
     this.runtimeState.powered = powered;
 
     const deltaL = flow * (dtSimSeconds / 3600);
     this.runtimeState.totalVolumeLiters =
       Number(this.runtimeState.totalVolumeLiters ?? 0) + deltaL;
+
+    if (!pulseEnabled) {
+      this.runtimeState.pulseAccumulatorLiters = 0;
+      this.runtimeState.lastStepPulses = 0;
+      this.runtimeState.pulseTimerRemaining = 0;
+      this.runtimeState.pulseActive = false;
+      return;
+    }
 
     let acc = Number(this.runtimeState.pulseAccumulatorLiters ?? 0) + deltaL;
     const triggered = Math.floor(acc / litersPerPulse);
@@ -1154,33 +1302,52 @@ export class WaterMeterComponent extends SimComponent {
     _context: SimulationContext
   ): Map<string, ElectricalSignal> {
     const inSig = inputs.get('v24_in') ?? ZERO_VOLT;
-    const powered = inSig.energized && this.fault !== 'short_circuit';
+    const powered = this.isContactPowered(inputs);
+    const pulseEnabled = this.isPulseEnabled();
     this.runtimeState.powered = powered;
 
-    const active = powered && Boolean(this.runtimeState.pulseActive);
+    if (!pulseEnabled || !powered) {
+      const outputs = new Map<string, ElectricalSignal>();
+      outputs.set('pulse_out', ZERO_VOLT);
+      return outputs;
+    }
+
+    const active = Boolean(this.runtimeState.pulseActive);
     const flow = Math.max(0, Number(this.runtimeState.currentFlowLph ?? 0));
     const litersPerPulse = Math.max(0.1, Number(this.params.litersPerPulse ?? 10));
     const lastPulses = Number(this.runtimeState.lastStepPulses ?? 0);
+    const outVoltage = inSig.energized ? inSig.voltage : 24;
 
     const outputs = new Map<string, ElectricalSignal>();
     outputs.set('pulse_out', {
       domain: 'electrical',
-      voltage: active ? inSig.voltage : 0,
+      voltage: active ? outVoltage : 0,
       energized: active,
-      pulseDeltaCount: powered ? lastPulses : 0,
-      pulseRatePerHour: powered ? flow / litersPerPulse : 0,
+      pulseDeltaCount: lastPulses,
+      pulseRatePerHour: flow > 0 ? flow / litersPerPulse : 0,
     });
     return outputs;
   }
 
   public evaluateAnalog(): Map<string, AnalogSignal> {
+    const outputs = new Map<string, AnalogSignal>();
+    if (!this.isAnalogEnabled() || this.fault === 'short_circuit') {
+      this.runtimeState.analogMa = 0;
+      outputs.set('analog_out', {
+        domain: 'analog',
+        value: 0,
+        unit: 'mA',
+        active: false,
+      });
+      return outputs;
+    }
+
     const flow = Math.max(0, Number(this.runtimeState.currentFlowLph ?? 0));
     const maxFlow = Math.max(10, Number(this.params.maxFlowLph ?? 10000));
     const ratio = Math.max(0, Math.min(1, flow / maxFlow));
     const ma = Math.round((4 + ratio * 16) * 100) / 100;
     this.runtimeState.analogMa = ma;
 
-    const outputs = new Map<string, AnalogSignal>();
     outputs.set('analog_out', {
       domain: 'analog',
       value: ma,
@@ -1193,7 +1360,7 @@ export class WaterMeterComponent extends SimComponent {
   public reset(): void {
     super.reset();
     this.runtimeState = {
-      powered: false,
+      powered: !Boolean(this.params.require24V),
       currentFlowLph: 0,
       totalVolumeLiters: 0,
       pulseAccumulatorLiters: 0,
@@ -1201,7 +1368,7 @@ export class WaterMeterComponent extends SimComponent {
       lastStepPulses: 0,
       pulseActive: false,
       pulseTimerRemaining: 0,
-      analogMa: 4,
+      analogMa: this.isAnalogEnabled() ? 4 : 0,
     };
   }
 }
@@ -1220,7 +1387,7 @@ export class DosingPumpComponent extends SimComponent {
   public readonly type = 'dosing_pump';
   public readonly category: ComponentCategory = 'fluid';
   public readonly width = 220;
-  public readonly height = 186;
+  public readonly height = 204;
 
   constructor(id: string, label = 'P2 Grundfos DDA', x = 0, y = 0) {
     super(id, label, x, y);
@@ -1259,18 +1426,20 @@ export class DosingPumpComponent extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 44,
+        offsetY: 42,
       },
       {
         id: 'pulse_in',
         label: 'Impuls',
-        description: 'Kontakt-Impulseingang (+24V vom Wasserzähler)',
+        description: 'Kontakt-Impulseingang (vom Wasserzähler)',
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 78,
+        offsetY: 74,
       },
       {
         id: 'analog_in',
@@ -1280,7 +1449,18 @@ export class DosingPumpComponent extends SimComponent {
         direction: 'input',
         side: 'left',
         offsetX: 0,
-        offsetY: 112,
+        offsetY: 106,
+      },
+      {
+        id: 'a2',
+        label: '0V',
+        description: 'Null-Volt Rückleiter 0V DC (blau-weiß)',
+        domain: 'electrical',
+        direction: 'input',
+        side: 'left',
+        electricalRole: '0v',
+        offsetX: 0,
+        offsetY: 138,
       },
       {
         id: 'fluid_in',
@@ -1290,7 +1470,7 @@ export class DosingPumpComponent extends SimComponent {
         direction: 'input',
         side: 'left',
         offsetX: 0,
-        offsetY: 152,
+        offsetY: 174,
       },
       {
         id: 'alarm_out',
@@ -1310,7 +1490,7 @@ export class DosingPumpComponent extends SimComponent {
         direction: 'output',
         side: 'right',
         offsetX: this.width,
-        offsetY: 132,
+        offsetY: 142,
       },
     ];
   }
@@ -1672,20 +1852,35 @@ export class AirPumpComponent extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '230v',
         offsetX: 0,
         offsetY: 58,
       });
     } else if (mode === 'external_24v') {
-      ports.push({
-        id: 'a1',
-        label: 'A1 (+24V)',
-        description: '24V Steuersignal für 230V-Koppelrelais',
-        domain: 'electrical',
-        direction: 'input',
-        side: 'left',
-        offsetX: 0,
-        offsetY: 58,
-      });
+      ports.push(
+        {
+          id: 'a1',
+          label: 'A1 (+24V)',
+          description: '24V Steuersignal für 230V-Koppelrelais',
+          domain: 'electrical',
+          direction: 'input',
+          side: 'left',
+          electricalRole: '24v',
+          offsetX: 0,
+          offsetY: 50,
+        },
+        {
+          id: 'a2',
+          label: 'A2 (0V)',
+          description: 'Null-Volt Rückleiter 0V DC (blau-weiß)',
+          domain: 'electrical',
+          direction: 'input',
+          side: 'left',
+          electricalRole: '0v',
+          offsetX: 0,
+          offsetY: 92,
+        }
+      );
     }
     ports.push({
       id: 'air_out',

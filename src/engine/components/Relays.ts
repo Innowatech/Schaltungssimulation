@@ -119,7 +119,7 @@ export class TimerRelayComponent extends SimComponent {
   public readonly type = 'timer_relay';
   public readonly category: ComponentCategory = 'relay';
   public readonly width = 208;
-  public readonly height = 172;
+  public readonly height = 184;
 
   constructor(id: string, label = 'K1 Zeitrelais E1ZM10', x = 0, y = 0) {
     super(id, label, x, y);
@@ -151,8 +151,9 @@ export class TimerRelayComponent extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 44,
+        offsetY: 42,
       },
       {
         id: 'b1',
@@ -161,8 +162,9 @@ export class TimerRelayComponent extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 88,
+        offsetY: 78,
       },
       {
         id: 'com_15',
@@ -171,8 +173,20 @@ export class TimerRelayComponent extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 136,
+        offsetY: 114,
+      },
+      {
+        id: 'a2',
+        label: 'A2 (0V)',
+        description: 'Spulenanschluss 0V DC / Null-Volt (blau-weiß)',
+        domain: 'electrical',
+        direction: 'input',
+        side: 'left',
+        electricalRole: '0v',
+        offsetX: 0,
+        offsetY: 152,
       },
       {
         id: 'nc_16',
@@ -468,7 +482,7 @@ export class ContactorRelayComponent extends SimComponent {
   public readonly type = 'contactor_relay';
   public readonly category: ComponentCategory = 'relay';
   public readonly width = 200;
-  public readonly height = 168;
+  public readonly height = 182;
 
   constructor(id: string, label = 'K2 Hilfsrelais', x = 0, y = 0) {
     super(id, label, x, y);
@@ -487,8 +501,9 @@ export class ContactorRelayComponent extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 46,
+        offsetY: 42,
       },
       {
         id: 'com_11',
@@ -498,7 +513,7 @@ export class ContactorRelayComponent extends SimComponent {
         direction: 'input',
         side: 'left',
         offsetX: 0,
-        offsetY: 96,
+        offsetY: 82,
       },
       {
         id: 'nc_12',
@@ -508,7 +523,7 @@ export class ContactorRelayComponent extends SimComponent {
         direction: 'output',
         side: 'right',
         offsetX: this.width,
-        offsetY: 78,
+        offsetY: 70,
       },
       {
         id: 'no_14',
@@ -518,7 +533,7 @@ export class ContactorRelayComponent extends SimComponent {
         direction: 'output',
         side: 'right',
         offsetX: this.width,
-        offsetY: 106,
+        offsetY: 100,
       },
       {
         id: 'com_21',
@@ -528,7 +543,18 @@ export class ContactorRelayComponent extends SimComponent {
         direction: 'input',
         side: 'left',
         offsetX: 0,
-        offsetY: 140,
+        offsetY: 122,
+      },
+      {
+        id: 'a2',
+        label: 'A2 (0V)',
+        description: 'Relaisspule A2 / Null-Volt 0V DC (blau-weiß)',
+        domain: 'electrical',
+        direction: 'input',
+        side: 'left',
+        electricalRole: '0v',
+        offsetX: 0,
+        offsetY: 158,
       },
       {
         id: 'nc_22',
@@ -538,7 +564,7 @@ export class ContactorRelayComponent extends SimComponent {
         direction: 'output',
         side: 'right',
         offsetX: this.width,
-        offsetY: 132,
+        offsetY: 130,
       },
       {
         id: 'no_24',
@@ -548,7 +574,7 @@ export class ContactorRelayComponent extends SimComponent {
         direction: 'output',
         side: 'right',
         offsetX: this.width,
-        offsetY: 156,
+        offsetY: 158,
       },
     ];
   }

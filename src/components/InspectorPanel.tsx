@@ -36,6 +36,7 @@ import {
   TankProbeMode,
   TeeMode,
   WaterMeterComponent,
+  WaterMeterOutputMode,
 } from '../engine/components/FluidComponents';
 import {
   ChangeoverSwitchComponent,
@@ -59,7 +60,7 @@ import {
   SignalTransmitterComponent,
   TransmitterMode,
 } from '../engine/components/SignalAndLogic';
-import { TerminalBlockComponent } from '../engine/components/TerminalBlock';
+import { TerminalBlockComponent, TerminalPotentialType } from '../engine/components/TerminalBlock';
 import {
   AnalogSignal,
   ComponentFaultType,
@@ -93,6 +94,9 @@ interface InspectorPanelProps {
   onTriggerRandomFault: () => void;
   onClearAllFaults: () => void;
   onCollapse: () => void;
+  showZeroVolt?: boolean;
+  onToggleShowZeroVolt?: () => void;
+  onAutoConnectZeroVolt?: () => void;
 }
 
 const FAULT_LABELS: Record<ComponentFaultType, string> = {
@@ -122,6 +126,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onTriggerRandomFault,
   onClearAllFaults,
   onCollapse,
+  showZeroVolt = false,
+  onToggleShowZeroVolt,
+  onAutoConnectZeroVolt,
 }) => {
   const [confirmingConnId, setConfirmingConnId] = useState<string | null>(null);
   const [confirmingAllFromComp, setConfirmingAllFromComp] = useState(false);
@@ -289,6 +296,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     const fromPort = fromComp?.getPorts().find((p) => p.id === selectedConnection.fromPortId);
     const toPort = toComp?.getPorts().find((p) => p.id === selectedConnection.toPortId);
     const connFault: ConnectionFaultType = selectedConnection.fault ?? 'none';
+    const isZeroVoltConnection =
+      selectedConnection.domain === 'electrical' &&
+      (fromPort?.electricalRole === '0v' ||
+        toPort?.electricalRole === '0v' ||
+        selectedConnection.fromPortId === 'out_0v' ||
+        selectedConnection.toPortId === 'out_0v' ||
+        selectedConnection.fromPortId === 'a2' ||
+        selectedConnection.toPortId === 'a2');
 
     return (
       <aside className="w-80 bg-[#0E1522] border-l border-[#223044] flex flex-col shrink-0 overflow-hidden max-md:fixed max-md:inset-y-14 max-md:right-0 max-md:z-40 max-md:shadow-2xl">
@@ -297,7 +312,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         <div className="px-4 py-2.5 border-b border-[#223044]">
           <h2 className="text-xs font-semibold text-slate-200">
             {selectedConnection.domain === 'electrical'
-              ? 'Elektrische Leitung'
+              ? isZeroVoltConnection
+                ? 'Null-Volt-Leitung (0V DC, blau-weiß)'
+                : 'Elektrische Leitung'
               : selectedConnection.domain === 'analog'
               ? 'Analoge Signalleitung'
               : selectedConnection.domain === 'air'
@@ -325,21 +342,31 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           <div className="bg-[#141E2E] border border-[#223044] rounded-md p-3">
             <div className="text-[11px] text-slate-400">Aktueller Zustand</div>
             {selectedConnection.domain === 'electrical' ? (
-              <div
-                className={`font-mono text-sm font-semibold mt-1 ${
-                  selectedConnection.active
+              isZeroVoltConnection ? (
+                <div
+                  className={`font-mono text-sm font-semibold mt-1 ${
+                    selectedConnection.active ? 'text-blue-400' : 'text-slate-400'
+                  }`}
+                >
+                  {selectedConnection.active ? '0V DC Verbunden (bl-ws)' : '0V Offen'}
+                </div>
+              ) : (
+                <div
+                  className={`font-mono text-sm font-semibold mt-1 ${
+                    selectedConnection.active
+                      ? (selectedConnection.voltage ?? 24) >= 100
+                        ? 'text-orange-400'
+                        : 'text-red-400'
+                      : 'text-slate-400'
+                  }`}
+                >
+                  {selectedConnection.active
                     ? (selectedConnection.voltage ?? 24) >= 100
-                      ? 'text-orange-400'
-                      : 'text-red-400'
-                    : 'text-slate-400'
-                }`}
-              >
-                {selectedConnection.active
-                  ? (selectedConnection.voltage ?? 24) >= 100
-                    ? `${selectedConnection.voltage} V AC AKTIV`
-                    : `${selectedConnection.voltage ?? 24} V DC AKTIV`
-                  : '0 V (Inaktiv)'}
-              </div>
+                      ? `${selectedConnection.voltage} V AC AKTIV`
+                      : `${selectedConnection.voltage ?? 24} V DC AKTIV`
+                    : '0 V (Inaktiv)'}
+                </div>
+              )
             ) : selectedConnection.domain === 'analog' ? (
               <div className={`font-mono text-sm font-semibold mt-1 ${selectedConnection.active ? 'text-emerald-400' : 'text-slate-400'}`}>
                 {(selectedConnection.analogValue ?? 0).toFixed(2)} {selectedConnection.analogUnit ?? 'mA'}
@@ -565,6 +592,23 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
           {selectedComponent instanceof TerminalBlockComponent && (
             <div className="space-y-3 border-t border-[#223044] pt-4">
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">
+                  Potential-Typ (Aderfarbe)
+                </label>
+                <select
+                  value={selectedComponent.getPotentialType()}
+                  onChange={(e) => {
+                    selectedComponent.params.potentialType = e.target.value as TerminalPotentialType;
+                    onPruneComponentPorts(selectedComponent.id);
+                    onMutate();
+                  }}
+                  className="w-full bg-[#0B111A] border border-[#243247] rounded-md px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
+                >
+                  <option value="24v">+24V DC (Potentialverteiler, blau)</option>
+                  <option value="0v">0V DC Null-Volt (Sammelschiene, blau-weiß)</option>
+                </select>
+              </div>
               <div>
                 <label className="block text-[11px] text-slate-400 mb-1">
                   Anzahl Ausgänge (Igel-Klemmen)
@@ -1268,70 +1312,115 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             <div className="space-y-3 border-t border-[#223044] pt-4">
               <div>
                 <label className="block text-[11px] text-slate-400 mb-1">
-                  Taktung (Liter pro 24V-Impuls)
+                  Ausgangs-Modus (Steuersignal an DDA)
                 </label>
-                <div className="grid grid-cols-4 gap-1 mb-1.5">
-                  {[1, 10, 100, 1000].map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => {
-                        selectedComponent.params.litersPerPulse = v;
-                        onMutate();
-                      }}
-                      className={`py-1 rounded text-[10.5px] font-mono border cursor-pointer ${
-                        Number(selectedComponent.params.litersPerPulse ?? 10) === v
-                          ? 'bg-sky-600 text-white border-sky-500'
-                          : 'bg-[#0B111A] text-slate-300 border-[#243247]'
-                      }`}
-                    >
-                      {v} L
-                    </button>
-                  ))}
-                </div>
-                <input
-                  type="number"
-                  min={0.1}
-                  step={0.5}
-                  value={Number(selectedComponent.params.litersPerPulse ?? 10)}
+                <select
+                  value={selectedComponent.getOutputMode()}
                   onChange={(e) => {
-                    selectedComponent.params.litersPerPulse = Math.max(0.1, Number(e.target.value));
+                    selectedComponent.params.outputMode = e.target.value as WaterMeterOutputMode;
                     onMutate();
                   }}
-                  className="w-full bg-[#0B111A] border border-[#243247] rounded px-2 py-1 font-mono text-slate-100"
-                />
+                  className="w-full bg-[#0B111A] border border-[#243247] rounded-md px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-sky-500 cursor-pointer"
+                >
+                  <option value="pulse">Direkter Kontakt-Impuls (ohne 4–20 mA)</option>
+                  <option value="analog">Nur 4–20 mA Analogsignal</option>
+                  <option value="both">Kontakt-Impuls + 4–20 mA</option>
+                </select>
+                <p className="text-[10.5px] text-slate-400 mt-1 leading-snug">
+                  {selectedComponent.getOutputMode() === 'pulse'
+                    ? 'Gibt direkte Kontakt-Impulse auf „Impuls“ an die DDA-Pumpe aus; 4–20 mA bleibt abgeschaltet.'
+                    : selectedComponent.getOutputMode() === 'analog'
+                    ? 'Gibt nur 4–20 mA Durchfluss-Normsignal aus; der Kontakt-Impulsausgang ist aus.'
+                    : 'Gibt sowohl Kontakt-Impulse als auch das 4–20 mA Durchflusssignal parallel aus.'}
+                </p>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+
+              {selectedComponent.isPulseEnabled() && (
                 <div>
-                  <label className="block text-[10px] text-slate-400 mb-0.5">Impulsdauer (s)</label>
+                  <label className="block text-[11px] text-slate-400 mb-1">
+                    Taktung (Liter pro Kontakt-Impuls)
+                  </label>
+                  <div className="grid grid-cols-4 gap-1 mb-1.5">
+                    {[1, 10, 100, 1000].map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => {
+                          selectedComponent.params.litersPerPulse = v;
+                          onMutate();
+                        }}
+                        className={`py-1 rounded text-[10.5px] font-mono border cursor-pointer ${
+                          Number(selectedComponent.params.litersPerPulse ?? 10) === v
+                            ? 'bg-sky-600 text-white border-sky-500'
+                            : 'bg-[#0B111A] text-slate-300 border-[#243247]'
+                        }`}
+                      >
+                        {v} L
+                      </button>
+                    ))}
+                  </div>
                   <input
                     type="number"
                     min={0.1}
-                    max={10}
-                    step={0.1}
-                    value={Number(selectedComponent.params.pulseDurationSec ?? 0.5)}
+                    step={0.5}
+                    value={Number(selectedComponent.params.litersPerPulse ?? 10)}
                     onChange={(e) => {
-                      selectedComponent.params.pulseDurationSec = Math.max(0.1, Number(e.target.value));
+                      selectedComponent.params.litersPerPulse = Math.max(0.1, Number(e.target.value));
                       onMutate();
                     }}
-                    className="w-full bg-[#0B111A] border border-[#243247] rounded px-2 py-1 font-mono"
+                    className="w-full bg-[#0B111A] border border-[#243247] rounded px-2 py-1 font-mono text-slate-100"
                   />
                 </div>
-                <div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                {selectedComponent.isPulseEnabled() && (
+                  <div>
+                    <label className="block text-[10px] text-slate-400 mb-0.5">Impulsdauer (s)</label>
+                    <input
+                      type="number"
+                      min={0.1}
+                      max={10}
+                      step={0.1}
+                      value={Number(selectedComponent.params.pulseDurationSec ?? 0.5)}
+                      onChange={(e) => {
+                        selectedComponent.params.pulseDurationSec = Math.max(0.1, Number(e.target.value));
+                        onMutate();
+                      }}
+                      className="w-full bg-[#0B111A] border border-[#243247] rounded px-2 py-1 font-mono"
+                    />
+                  </div>
+                )}
+                <div className={selectedComponent.isAnalogEnabled() ? '' : 'opacity-50'}>
                   <label className="block text-[10px] text-slate-400 mb-0.5">20mA-Endwert (L/h)</label>
                   <input
                     type="number"
                     min={10}
                     step={500}
+                    disabled={!selectedComponent.isAnalogEnabled()}
                     value={Number(selectedComponent.params.maxFlowLph ?? 10000)}
                     onChange={(e) => {
                       selectedComponent.params.maxFlowLph = Math.max(10, Number(e.target.value));
                       onMutate();
                     }}
-                    className="w-full bg-[#0B111A] border border-[#243247] rounded px-2 py-1 font-mono"
+                    className="w-full bg-[#0B111A] border border-[#243247] rounded px-2 py-1 font-mono disabled:cursor-not-allowed"
                   />
                 </div>
               </div>
+
+              {selectedComponent.isPulseEnabled() && (
+                <label className="flex items-center justify-between gap-2 text-slate-300 cursor-pointer bg-[#141E2E] border border-[#223044] rounded-md px-2.5 py-2">
+                  <span>+24V Hilfsspannung an Klemme nötig</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(selectedComponent.params.require24V)}
+                    onChange={(e) => {
+                      selectedComponent.params.require24V = e.target.checked;
+                      onMutate();
+                    }}
+                  />
+                </label>
+              )}
             </div>
           )}
 
@@ -1722,13 +1811,18 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 if (p.domain === 'electrical') {
                   const eSig = sig as ElectricalSignal | undefined;
                   const on = Boolean(eSig?.energized);
-                  const volt = eSig?.voltage ?? 24;
-                  valText = on ? (volt >= 100 ? `${volt} V~` : `${volt} V`) : '0 V';
-                  valColor = on
-                    ? volt >= 100
-                      ? 'text-orange-400 font-semibold'
-                      : 'text-red-400 font-semibold'
-                    : 'text-slate-500';
+                  if (p.electricalRole === '0v') {
+                    valText = on ? '0V AKTIV (bl-ws)' : '0V Offen';
+                    valColor = on ? 'text-blue-400 font-semibold' : 'text-slate-500';
+                  } else {
+                    const volt = eSig?.voltage ?? 24;
+                    valText = on ? (volt >= 100 ? `${volt} V~` : `${volt} V`) : '0 V';
+                    valColor = on
+                      ? volt >= 100
+                        ? 'text-orange-400 font-semibold'
+                        : 'text-red-400 font-semibold'
+                      : 'text-slate-500';
+                  }
                 } else if (p.domain === 'analog') {
                   const aSig = sig as AnalogSignal | undefined;
                   valText = aSig ? `${aSig.value.toFixed(1)} ${aSig.unit}` : '4.0 mA';
@@ -1901,6 +1995,23 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   // Ansicht 3: Systemübersicht
   const activeElecCount = connections.filter((c) => c.domain === 'electrical' && c.active).length;
   const activeFluidCount = connections.filter((c) => c.domain === 'fluid' && c.active).length;
+  let total0VInputs = 0;
+  let connected0VInputs = 0;
+  for (const comp of components) {
+    if (comp instanceof TerminalBlockComponent && comp.getPotentialType() === '0v') continue;
+    for (const p of comp.getPorts()) {
+      if (p.domain === 'electrical' && p.direction === 'input' && p.electricalRole === '0v') {
+        total0VInputs++;
+        const hasConn = connections.some(
+          (c) =>
+            c.domain === 'electrical' &&
+            ((c.toComponentId === comp.id && c.toPortId === p.id) ||
+              (c.fromComponentId === comp.id && c.fromPortId === p.id))
+        );
+        if (hasConn) connected0VInputs++;
+      }
+    }
+  }
 
   return (
     <aside className="w-80 bg-[#0E1522] border-l border-[#223044] flex flex-col shrink-0 overflow-hidden max-md:fixed max-md:inset-y-14 max-md:right-0 max-md:z-40 max-md:shadow-2xl">
@@ -1941,6 +2052,47 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </div>
           </div>
         </div>
+
+        {(onToggleShowZeroVolt || onAutoConnectZeroVolt) && (
+          <div className="space-y-2">
+            <h3 className="text-[11px] font-semibold text-slate-400">
+              Null-Volt (0V DC / blau-weiß)
+            </h3>
+            <div className="bg-[#141E2E] border border-[#223044] rounded-md p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-300">0V Klemmen &amp; Leitungen</span>
+                {onToggleShowZeroVolt && (
+                  <button
+                    type="button"
+                    onClick={onToggleShowZeroVolt}
+                    className={`px-2.5 py-1 rounded text-[11px] font-semibold border transition-colors cursor-pointer ${
+                      showZeroVolt
+                        ? 'bg-blue-600 text-white border-blue-400 hover:bg-blue-500'
+                        : 'bg-[#0B111A] text-slate-300 border-[#243247] hover:border-blue-400/60'
+                    }`}
+                  >
+                    {showZeroVolt ? 'Eingeblendet' : 'Ausgeblendet'}
+                  </button>
+                )}
+              </div>
+              <div className="flex justify-between text-[11px]">
+                <span className="text-slate-400">Angeschlossene 0V-Eingänge</span>
+                <span className="font-mono text-blue-400">
+                  {connected0VInputs} / {total0VInputs}
+                </span>
+              </div>
+              {onAutoConnectZeroVolt && (
+                <button
+                  type="button"
+                  onClick={onAutoConnectZeroVolt}
+                  className="w-full py-1.5 px-2.5 rounded-md text-[11px] font-semibold bg-blue-600/20 text-blue-300 border border-blue-500/45 hover:bg-blue-600/30 transition-colors cursor-pointer"
+                >
+                  Alle 0V automatisch verbinden
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {tanks.length > 0 && (
           <div className="space-y-2">

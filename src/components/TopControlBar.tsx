@@ -37,6 +37,8 @@ interface TopControlBarProps {
   onToggleTheme: () => void;
   viewMode: 'schematic' | 'animation';
   onChangeViewMode: (mode: 'schematic' | 'animation') => void;
+  showZeroVolt: boolean;
+  onToggleShowZeroVolt: () => void;
   isRunning: boolean;
   onToggleRun: () => void;
   onStepOneSecond: () => void;
@@ -131,6 +133,8 @@ export const TopControlBar: React.FC<TopControlBarProps> = ({
   onToggleTheme,
   viewMode,
   onChangeViewMode,
+  showZeroVolt,
+  onToggleShowZeroVolt,
   isRunning,
   onToggleRun,
   onStepOneSecond,
@@ -221,7 +225,7 @@ export const TopControlBar: React.FC<TopControlBarProps> = ({
       ro.disconnect();
       window.removeEventListener('resize', updateScrollIndicators);
     };
-  }, [updateScrollIndicators, activeCircuitId, activeFaultCount, hasPdfLoaded, isSavingNamed]);
+  }, [updateScrollIndicators, activeCircuitId, activeFaultCount, hasPdfLoaded, isSavingNamed, showZeroVolt]);
 
   useEffect(() => {
     setConfirmDeleteSavedId(null);
@@ -625,6 +629,28 @@ export const TopControlBar: React.FC<TopControlBarProps> = ({
 
           {viewMode === 'schematic' && (
             <>
+              <button
+                type="button"
+                onClick={onToggleShowZeroVolt}
+                title="Alle 0V-Anschlüsse & blau-weißen Null-Volt-Leitungen zentral ein- oder ausblenden"
+                aria-pressed={showZeroVolt}
+                className={`inline-flex items-center gap-1.5 px-2 py-1.5 rounded-md text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer ${
+                  showZeroVolt
+                    ? 'bg-blue-600 text-white border-blue-400 hover:bg-blue-500'
+                    : 'bg-[#162133] text-slate-300 border-[#243247] hover:border-blue-400/60 hover:bg-[#1D2B42]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-block w-3.5 h-1 rounded-full border border-blue-300/60 shrink-0"
+                  style={{
+                    backgroundImage:
+                      'repeating-linear-gradient(90deg, #2563EB 0 4px, #F8FAFC 4px 8px)',
+                  }}
+                />
+                <span>0V {showZeroVolt ? 'Ein' : 'Aus'}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={onTriggerRandomFault}

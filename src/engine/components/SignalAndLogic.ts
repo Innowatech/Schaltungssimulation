@@ -16,7 +16,7 @@ export class CurrentTransformerComponent extends SimComponent {
   public readonly type = 'current_transformer';
   public readonly category: ComponentCategory = 'logic';
   public readonly width = 196;
-  public readonly height = 140;
+  public readonly height = 148;
 
   constructor(id: string, label = 'T1 Stromwandler', x = 0, y = 0) {
     super(id, label, x, y);
@@ -41,8 +41,20 @@ export class CurrentTransformerComponent extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 66,
+        offsetY: 54,
+      },
+      {
+        id: 'a2',
+        label: '0V',
+        description: 'Null-Volt Rückleiter 0V DC (blau-weiß)',
+        domain: 'electrical',
+        direction: 'input',
+        side: 'left',
+        electricalRole: '0v',
+        offsetX: 0,
+        offsetY: 106,
       },
       {
         id: 'out',
@@ -141,7 +153,7 @@ export class SignalTransmitterComponent extends SimComponent {
   public readonly type = 'signal_transmitter';
   public readonly category: ComponentCategory = 'logic';
   public readonly width = 204;
-  public readonly height = 160;
+  public readonly height = 168;
 
   constructor(id: string, label = 'U1 Messumformer', x = 0, y = 0) {
     super(id, label, x, y);
@@ -170,8 +182,9 @@ export class SignalTransmitterComponent extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 56,
+        offsetY: 48,
       },
       {
         id: 'analog_in',
@@ -181,7 +194,18 @@ export class SignalTransmitterComponent extends SimComponent {
         direction: 'input',
         side: 'left',
         offsetX: 0,
-        offsetY: 112,
+        offsetY: 92,
+      },
+      {
+        id: 'a2',
+        label: '0V',
+        description: 'Null-Volt Bezug 0V DC (blau-weiß)',
+        domain: 'electrical',
+        direction: 'input',
+        side: 'left',
+        electricalRole: '0v',
+        offsetX: 0,
+        offsetY: 136,
       },
       {
         id: 'analog_out',
@@ -354,7 +378,7 @@ export class LogicGateComponent extends SimComponent {
   public readonly gateKind: LogicGateKind;
   public readonly category: ComponentCategory = 'logic';
   public readonly width = 166;
-  public readonly height = 112;
+  public readonly height = 124;
 
   constructor(
     id: string,
@@ -387,8 +411,20 @@ export class LogicGateComponent extends SimComponent {
           domain: 'electrical',
           direction: 'input',
           side: 'left',
+          electricalRole: '24v',
           offsetX: 0,
-          offsetY: 66,
+          offsetY: 50,
+        },
+        {
+          id: 'a2',
+          label: '0V',
+          description: 'Null-Volt Rückleiter 0V DC (blau-weiß)',
+          domain: 'electrical',
+          direction: 'input',
+          side: 'left',
+          electricalRole: '0v',
+          offsetX: 0,
+          offsetY: 94,
         },
         {
           id: 'q',
@@ -398,7 +434,7 @@ export class LogicGateComponent extends SimComponent {
           direction: 'output',
           side: 'right',
           offsetX: this.width,
-          offsetY: 66,
+          offsetY: 62,
         },
       ];
     }
@@ -411,8 +447,9 @@ export class LogicGateComponent extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 50,
+        offsetY: 44,
       },
       {
         id: 'i2',
@@ -421,8 +458,20 @@ export class LogicGateComponent extends SimComponent {
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 88,
+        offsetY: 76,
+      },
+      {
+        id: 'a2',
+        label: '0V',
+        description: 'Null-Volt Rückleiter 0V DC (blau-weiß)',
+        domain: 'electrical',
+        direction: 'input',
+        side: 'left',
+        electricalRole: '0v',
+        offsetX: 0,
+        offsetY: 106,
       },
       {
         id: 'q',
@@ -432,7 +481,7 @@ export class LogicGateComponent extends SimComponent {
         direction: 'output',
         side: 'right',
         offsetX: this.width,
-        offsetY: 69,
+        offsetY: 62,
       },
     ];
   }

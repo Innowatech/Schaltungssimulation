@@ -11,7 +11,7 @@ export class PowerSupply24V extends SimComponent {
   public readonly type = 'power_24v';
   public readonly category: ComponentCategory = 'electric';
   public readonly width = 160;
-  public readonly height = 96;
+  public readonly height = 104;
 
   constructor(id: string, label = '24V DC Netzteil', x = 0, y = 0) {
     super(id, label, x, y);
@@ -30,12 +30,24 @@ export class PowerSupply24V extends SimComponent {
       {
         id: 'out_24v',
         label: '+24V',
-        description: '24V DC Ausgangsklemme',
+        description: '24V DC Ausgangsklemme (blau)',
         domain: 'electrical',
         direction: 'output',
         side: 'right',
+        electricalRole: '24v',
         offsetX: this.width,
-        offsetY: 56,
+        offsetY: 44,
+      },
+      {
+        id: 'out_0v',
+        label: '0V',
+        description: '0V DC Bezugspotential / Null-Volt (blau-weiß)',
+        domain: 'electrical',
+        direction: 'output',
+        side: 'right',
+        electricalRole: '0v',
+        offsetX: this.width,
+        offsetY: 78,
       },
     ];
   }
@@ -65,6 +77,7 @@ export class PowerSupply24V extends SimComponent {
       'out_24v',
       active ? { domain: 'electrical', voltage, energized: true } : ZERO_VOLT
     );
+    outputs.set('out_0v', { domain: 'electrical', voltage: 0, energized: false });
     return outputs;
   }
 
@@ -100,6 +113,7 @@ export class PowerSupply230V extends SimComponent {
         domain: 'electrical',
         direction: 'output',
         side: 'right',
+        electricalRole: '230v',
         offsetX: this.width,
         offsetY: 58,
       },
@@ -330,7 +344,7 @@ export class IndicatorLampComponent extends SimComponent {
   public readonly type: string;
   public readonly category: ComponentCategory = 'electric';
   public readonly width = 148;
-  public readonly height = 104;
+  public readonly height = 112;
 
   constructor(
     id: string,
@@ -359,12 +373,24 @@ export class IndicatorLampComponent extends SimComponent {
       {
         id: 'in',
         label: 'X1 (+24V)',
-        description: 'Einschalteingang +24V DC (0V intern vorausgesetzt)',
+        description: 'Einschalteingang +24V DC',
         domain: 'electrical',
         direction: 'input',
         side: 'left',
+        electricalRole: '24v',
         offsetX: 0,
-        offsetY: 58,
+        offsetY: 46,
+      },
+      {
+        id: 'a2',
+        label: 'X2 (0V)',
+        description: 'Null-Volt Rückleiter 0V DC (blau-weiß)',
+        domain: 'electrical',
+        direction: 'input',
+        side: 'left',
+        electricalRole: '0v',
+        offsetX: 0,
+        offsetY: 84,
       },
     ];
   }

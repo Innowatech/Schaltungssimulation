@@ -5,9 +5,19 @@ export interface ChangelogEntry {
   changes: string[];
 }
 
-export const CURRENT_VERSION = '1.19';
+export const CURRENT_VERSION = '1.20';
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '1.20',
+    title: 'Wasserzähler Direkt-Impuls (ohne 4–20 mA) & zentral ein-/ausblendbare 0V-Leitungen (blau-weiß)',
+    date: '2026-11-25',
+    changes: [
+      'Wasserzähler (B1/B2/B3) Kontakt-Impuls behoben & Ausgangs-Modus ergänzt: Kontakt-Impulse schalten die DDA-Dosierpumpe ab sofort direkt ohne zwingende +24V-Hilfsverdrahtung; in den Eigenschaften wählbar zwischen „Direkter Kontakt-Impuls (ohne 4–20 mA)“, „Nur 4–20 mA“ und „Kontakt-Impuls + 4–20 mA“.',
+      '0V (Null-Volt) Klemmen & blau-weiße Leitungen nachgerüstet: 24V DC Netzteil (0V-Ausgang), Klemmblöcke (umschaltbar zwischen +24V und 0V) sowie alle 24V-Bauteile verfügen über normgerechte 0V-Anschlüsse in blau-weiß.',
+      'Zentrales Ein-/Ausblenden aller 0V-Leitungen: Über die Kopfleiste („0V Ein/Aus“), die Bauteil-Bibliothek oder den Anlagen-Inspektor lassen sich alle 0V-Klemmen und blau-weißen Leitungen während des Aufbaus ausblenden oder auf Knopfdruck sichtbar machen und automatisch verbinden.',
+    ],
+  },
   {
     version: '1.19',
     title: 'EPLAN-Schaltplan-PDF: Grafische Kontakte, B1-Zweige, permanentes +24V & klares Schriftfeld',

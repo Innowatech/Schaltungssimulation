@@ -289,8 +289,15 @@
   color: #B91C1C !important;
 }
 
+.theme-light .text-blue-200,
+.theme-light .text-blue-300,
+.theme-light .text-blue-400 {
+  color: #1D4ED8 !important;
+}
+
 /* Keep solid action buttons crisp white */
 .theme-light .bg-sky-600,
+.theme-light .bg-blue-600,
 .theme-light .bg-red-600,
 .theme-light .bg-amber-600,
 .theme-light .bg-emerald-600 {
@@ -298,6 +305,7 @@
 }
 
 .theme-light .bg-sky-600 *,
+.theme-light .bg-blue-600 *,
 .theme-light .bg-red-600 *,
 .theme-light .bg-amber-600 *,
 .theme-light .bg-emerald-600 * {

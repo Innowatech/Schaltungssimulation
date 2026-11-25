@@ -90,34 +90,34 @@ interface SchematicColumnSpec {
 }
 
 const COMPONENT_SIZE_FALLBACK: Record<string, { w: number; h: number }> = {
-  power_24v: { w: 160, h: 96 },
+  power_24v: { w: 160, h: 104 },
   power_230v: { w: 176, h: 104 },
   terminal_block: { w: 210, h: 180 },
   switch: { w: 164, h: 96 },
   changeover_switch: { w: 180, h: 114 },
-  indicator_green: { w: 148, h: 104 },
-  indicator_red: { w: 148, h: 104 },
-  timer_relay: { w: 208, h: 172 },
-  contactor_relay: { w: 200, h: 168 },
-  current_transformer: { w: 196, h: 140 },
-  signal_transmitter: { w: 204, h: 160 },
-  logic_and: { w: 166, h: 112 },
-  logic_or: { w: 166, h: 112 },
-  logic_not: { w: 166, h: 112 },
+  indicator_green: { w: 148, h: 112 },
+  indicator_red: { w: 148, h: 112 },
+  timer_relay: { w: 208, h: 184 },
+  contactor_relay: { w: 200, h: 182 },
+  current_transformer: { w: 196, h: 148 },
+  signal_transmitter: { w: 204, h: 168 },
+  logic_and: { w: 166, h: 124 },
+  logic_or: { w: 166, h: 124 },
+  logic_not: { w: 166, h: 124 },
   tank: { w: 224, h: 264 },
   anolyte_tank: { w: 224, h: 264 },
   katholyte_tank: { w: 224, h: 264 },
-  generator: { w: 216, h: 176 },
+  generator: { w: 216, h: 192 },
   air_pump: { w: 208, h: 144 },
-  dosing_pump: { w: 220, h: 186 },
-  main_water_line: { w: 196, h: 124 },
-  water_meter: { w: 208, h: 152 },
+  dosing_pump: { w: 220, h: 204 },
+  main_water_line: { w: 196, h: 132 },
+  water_meter: { w: 208, h: 164 },
   injection_point: { w: 200, h: 132 },
   fluid_tee: { w: 148, h: 110 },
-  valve_32: { w: 196, h: 136 },
-  valve_22: { w: 186, h: 124 },
+  valve_32: { w: 196, h: 148 },
+  valve_22: { w: 186, h: 136 },
   gully_drain: { w: 164, h: 112 },
-  drain_consumer: { w: 188, h: 128 },
+  drain_consumer: { w: 188, h: 140 },
   float_probe: { w: 188, h: 148 },
 };
 
@@ -165,15 +165,16 @@ function formatPortLabel(compType: string, portId: string): string {
   const p = normalizePortId(compType, portId);
   const map: Record<string, string> = {
     out_24v: '+24V',
+    out_0v: '0V',
     out_230v: 'L (230V~)',
-    in_24v: '+24V IN',
+    in_24v: '+24V/0V IN',
     in: '13',
     out: '14',
     com: '11',
     nc: '12',
     no: '14',
     a1: 'A1',
-    a2: 'A2',
+    a2: 'A2 (0V)',
     b1: 'B1',
     com_15: '15',
     nc_16: '16',
@@ -267,12 +268,14 @@ function buildBmkEntries(components: SerializedComponent[]): Map<string, BmkEntr
         specSummary = '230V AC -> +24V DC / 0V';
         settingSummary = comp.params?.enabled === false ? 'AUS' : 'EIN (24V DC)';
         break;
-      case 'terminal_block':
+      case 'terminal_block': {
         bmk = nextBmk('X');
-        categoryLabel = '24V-Potentialverteiler';
-        specSummary = `Reihenklemmleiste ${Number(comp.params?.outputCount ?? 10)}-fach`;
-        settingSummary = `${Number(comp.params?.outputCount ?? 10)} Abgaenge`;
+        const is0V = comp.params?.potentialType === '0v';
+        categoryLabel = is0V ? '0V-Potentialverteiler' : '24V-Potentialverteiler';
+        specSummary = `Reihenklemmleiste ${Number(comp.params?.outputCount ?? 10)}-fach (${is0V ? '0V bl-ws' : '+24V bl'})`;
+        settingSummary = `${Number(comp.params?.outputCount ?? 10)} Abgaenge (${is0V ? '0V' : '+24V'})`;
         break;
+      }
       case 'switch':
         bmk = nextBmk('S');
         categoryLabel = 'Steuerschalter / Taster';
@@ -395,12 +398,19 @@ function buildBmkEntries(components: SerializedComponent[]): Map<string, BmkEntr
         specSummary = '24V DC (+ 0V)';
         settingSummary = `${Number(comp.params?.drainRateLph ?? 30)} L/h`;
         break;
-      case 'water_meter':
+      case 'water_meter': {
         bmk = nextBmk('WM');
+        const wmMode = String(comp.params?.outputMode ?? 'pulse');
         categoryLabel = 'Kontakt-Wasserzaehler';
-        specSummary = 'Reed +24V / 4-20mA';
-        settingSummary = `${Number(comp.params?.litersPerPulse ?? 10)} L/Imp`;
+        specSummary =
+          wmMode === 'analog'
+            ? 'Analog 4-20mA'
+            : wmMode === 'both'
+            ? 'Kontakt-Impuls + 4-20mA'
+            : 'Direkter Kontakt-Impuls';
+        settingSummary = `${Number(comp.params?.litersPerPulse ?? 10)} L/Imp (${wmMode})`;
         break;
+      }
       case 'main_water_line':
         bmk = nextBmk('W');
         categoryLabel = 'Hauptleitung Rohwasser';
@@ -821,6 +831,9 @@ export function generateCircuitPdf(
 
     // 1. Direkt von Klemmblock -X1 oder Netzteil -G1 -> permanentes +24V (durchgehend gezeichnet!)
     if (srcComp.type === 'terminal_block') {
+      if (srcComp.params?.potentialType === '0v') {
+        return { kind: 'open', contactBmk: '', topTerm: '', botTerm: '', terminalTag: '' };
+      }
       const klNr = srcPort.startsWith('out_') ? srcPort.slice(4) : srcPort;
       return {
         kind: 'permanent',
@@ -885,7 +898,7 @@ export function generateCircuitPdf(
         const upPort = inc.toCompId === cId ? inc.fromPortId : inc.toPortId;
         const upComp = compMap.get(upId);
         const upBmk = bmkMap.get(upId)?.bmk ?? '';
-        if (upComp?.type === 'terminal_block') {
+        if (upComp?.type === 'terminal_block' && upComp.params?.potentialType !== '0v') {
           const kl = upPort.startsWith('out_') ? upPort.slice(4) : upPort;
           return `${upBmk}:${kl}`;
         }
@@ -1332,7 +1345,8 @@ export function generateCircuitPdf(
     ky += 5.5;
     for (const tb of terminalBlockComps) {
       const tbBmk = bmkMap.get(tb.id)?.bmk ?? '-X1';
-      doc.text(pdfSafe(`${tbBmk}     +24V Vert.`), 235, ky);
+      const is0V = tb.params?.potentialType === '0v';
+      doc.text(pdfSafe(`${tbBmk}     ${is0V ? '0V Vert.' : '+24V Vert.'}`), 235, ky);
       ky += 5.5;
     }
     if (couplingRelays.length > 0) {
@@ -1794,9 +1808,13 @@ export function generateCircuitPdf(
   // OPTIONAL: KOMPAKTER KLEMMENPLAN (-X1) FALLS ANGEWAEHLT
   // =========================================================================
   if (options.includeTerminalPlan && terminalBlockComps.length > 0) {
-    nextPage(false, 'Klemmenbelegung (-X1 +24V-Potentialverteiler)');
     const tb = terminalBlockComps[0];
     const tbBmk = bmkMap.get(tb.id)?.bmk ?? '-X1';
+    const is0V = tb.params?.potentialType === '0v';
+    nextPage(
+      false,
+      `Klemmenbelegung (${tbBmk} ${is0V ? '0V-Potentialverteiler' : '+24V-Potentialverteiler'})`
+    );
     const outCount = Number(tb.params?.outputCount ?? 10);
     const tCols = [20, 32, 110, 105];
     drawTableRow(
@@ -1839,7 +1857,7 @@ export function generateCircuitPdf(
         14,
         ry,
         tCols,
-        [`${tbBmk}:${k}`, '+24V DC (blau)', targetDesc, labelDesc],
+        [`${tbBmk}:${k}`, is0V ? '0V DC (bl-ws)' : '+24V DC (blau)', targetDesc, labelDesc],
         8.6,
         false
       );
