@@ -659,7 +659,7 @@ export function generateHtmlAnimationExport(
     <option value="5">5× Tempo</option>
     <option value="10">10× Tempo</option>
   </select>
-  <span class="copy">Copyright © 2026 #MAT</span>
+  <span class="copy">© 2026 #MAT</span>
 </div>
 
 <script id="simData" type="application/json">${payloadJson}</script>

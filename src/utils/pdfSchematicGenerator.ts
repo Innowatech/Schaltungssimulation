@@ -557,7 +557,7 @@ function drawEplanFrame(
   doc.setFont('courier', 'normal');
   doc.setFontSize(6.5);
   doc.setTextColor(71, 85, 105);
-  doc.text('Copyright (c) 2026 #MAT', (x2 + x3) / 2, sfTop + 10.6, { align: 'center' });
+  doc.text('© 2026 #MAT', (x2 + x3) / 2, sfTop + 10.6, { align: 'center' });
 
   // Geprueft / Blattinfo
   doc.setFont('courier', 'normal');

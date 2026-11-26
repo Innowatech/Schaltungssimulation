@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
   Crosshair,
   GitFork,
   PanelRightClose,
+  Pin,
+  PinOff,
   ShieldCheck,
   Syringe,
   Trash2,
@@ -94,8 +96,14 @@ interface InspectorPanelProps {
   onTriggerRandomFault: () => void;
   onClearAllFaults: () => void;
   onCollapse: () => void;
+  isPinned?: boolean;
+  onTogglePin?: () => void;
+  onPanelMouseEnter?: () => void;
+  onPanelMouseLeave?: () => void;
+  wire24vColor?: 'blue' | 'red';
   showZeroVolt?: boolean;
   onToggleShowZeroVolt?: () => void;
+  onEnsureZeroVoltVisible?: () => void;
   onAutoConnectZeroVolt?: () => void;
 }
 
@@ -126,12 +134,50 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onTriggerRandomFault,
   onClearAllFaults,
   onCollapse,
+  isPinned = false,
+  onTogglePin,
+  onPanelMouseEnter,
+  onPanelMouseLeave,
+  wire24vColor = 'blue',
   showZeroVolt = false,
   onToggleShowZeroVolt,
+  onEnsureZeroVoltVisible,
   onAutoConnectZeroVolt,
 }) => {
   const [confirmingConnId, setConfirmingConnId] = useState<string | null>(null);
   const [confirmingAllFromComp, setConfirmingAllFromComp] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
+  const isMouseInsideRef = useRef(false);
+
+  const isFormControlFocused = () => {
+    const active = document.activeElement;
+    if (!active || !asideRef.current?.contains(active)) return false;
+    const tag = active.tagName;
+    return tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
+  };
+
+  const asideClassName =
+    'w-80 bg-[#0E1522] border-l border-[#223044] flex flex-col shrink-0 overflow-hidden absolute inset-y-0 right-0 z-30 shadow-2xl max-md:fixed max-md:inset-y-14';
+
+  const asideInteractionProps = {
+    ref: asideRef,
+    onMouseEnter: () => {
+      isMouseInsideRef.current = true;
+      onPanelMouseEnter?.();
+    },
+    onMouseLeave: () => {
+      isMouseInsideRef.current = false;
+      if (isFormControlFocused()) return;
+      onPanelMouseLeave?.();
+    },
+    onBlurCapture: () => {
+      window.setTimeout(() => {
+        if (!isMouseInsideRef.current && !isFormControlFocused()) {
+          onPanelMouseLeave?.();
+        }
+      }, 120);
+    },
+  };
 
   useEffect(() => {
     setConfirmingConnId(null);
@@ -177,13 +223,33 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           Fehler ({faultReports.length})
         </button>
       </div>
+      {onTogglePin && (
+        <button
+          type="button"
+          onClick={onTogglePin}
+          title={
+            isPinned
+              ? 'Anheften lösen (blendet bei Maus-Verlassen automatisch aus)'
+              : 'Eigenschaften dauerhaft anheften'
+          }
+          aria-label={isPinned ? 'Anheften lösen' : 'Eigenschaften anheften'}
+          aria-pressed={isPinned}
+          className={`px-2.5 border-l border-[#223044] transition-colors cursor-pointer shrink-0 ${
+            isPinned
+              ? 'text-sky-300 bg-sky-500/15 hover:bg-sky-500/25'
+              : 'text-slate-400 hover:text-white hover:bg-[#19263B]'
+          }`}
+        >
+          {isPinned ? <Pin className="w-3.5 h-3.5" /> : <PinOff className="w-3.5 h-3.5" />}
+        </button>
+      )}
     </div>
   );
 
   // Fehler-Diagnose-Ansicht
   if (showFaultPanel) {
     return (
-      <aside className="w-80 bg-[#0E1522] border-l border-[#223044] flex flex-col shrink-0 overflow-hidden max-md:fixed max-md:inset-y-14 max-md:right-0 max-md:z-40 max-md:shadow-2xl">
+      <aside {...asideInteractionProps} className={asideClassName}>
         {renderPanelTabs()}
 
         <div className="p-4 border-b border-[#223044] space-y-2">
@@ -306,7 +372,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         selectedConnection.toPortId === 'a2');
 
     return (
-      <aside className="w-80 bg-[#0E1522] border-l border-[#223044] flex flex-col shrink-0 overflow-hidden max-md:fixed max-md:inset-y-14 max-md:right-0 max-md:z-40 max-md:shadow-2xl">
+      <aside {...asideInteractionProps} className={asideClassName}>
         {renderPanelTabs()}
 
         <div className="px-4 py-2.5 border-b border-[#223044]">
@@ -521,7 +587,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     const supportedFaults = selectedComponent.getSupportedFaults();
 
     return (
-      <aside className="w-80 bg-[#0E1522] border-l border-[#223044] flex flex-col shrink-0 overflow-hidden max-md:fixed max-md:inset-y-14 max-md:right-0 max-md:z-40 max-md:shadow-2xl">
+      <aside {...asideInteractionProps} className={asideClassName}>
         {renderPanelTabs()}
 
         <div className="px-4 py-2.5 border-b border-[#223044] flex items-center justify-between gap-2">
@@ -599,7 +665,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 <select
                   value={selectedComponent.getPotentialType()}
                   onChange={(e) => {
-                    selectedComponent.params.potentialType = e.target.value as TerminalPotentialType;
+                    const nextType = e.target.value as TerminalPotentialType;
+                    selectedComponent.params.potentialType = nextType;
+                    if (nextType === '0v') {
+                      onEnsureZeroVoltVisible?.();
+                    }
                     onPruneComponentPorts(selectedComponent.id);
                     onMutate();
                   }}
@@ -2034,7 +2104,13 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </div>
             <div className="flex justify-between">
               <span className="text-slate-400">24V Leitungen aktiv</span>
-              <span className="font-mono text-red-400">{activeElecCount}</span>
+              <span
+                className={`font-mono ${
+                  wire24vColor === 'blue' ? 'text-blue-400' : 'text-red-400'
+                }`}
+              >
+                {activeElecCount}
+              </span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-400">Fluid-Rohre aktiv</span>
@@ -2087,7 +2163,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   onClick={onAutoConnectZeroVolt}
                   className="w-full py-1.5 px-2.5 rounded-md text-[11px] font-semibold bg-blue-600/20 text-blue-300 border border-blue-500/45 hover:bg-blue-600/30 transition-colors cursor-pointer"
                 >
-                  Alle 0V automatisch verbinden
+                  0V-Verteiler setzen &amp; verbinden
                 </button>
               )}
             </div>

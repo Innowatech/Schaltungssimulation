@@ -5,9 +5,20 @@ export interface ChangelogEntry {
   changes: string[];
 }
 
-export const CURRENT_VERSION = '1.20';
+export const CURRENT_VERSION = '1.21';
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '1.21',
+    title: '24V-Farbumschalter (Blau/Rot), dicke Fluid-Doppelrohre, Auto-Ausblenden der Eigenschaften & kompaktes © 2026 #MAT',
+    date: '2026-11-26',
+    changes: [
+      '24V-Leitungsfarbe umschaltbar (Blau / Rot): Über den neuen Schalter „24V Blau / Rot“ in der Kopfleiste und im Menü lässt sich die Steuerspannung jederzeit zwischen Werksnorm (Blau) und Signal-Rot wechseln.',
+      'Deutlich dickere Doppelrohr-Darstellung für Wasser & Fluide: Fluidleitungen besitzen jetzt einen dicken metallischen Rohrmantel mit Innenwandspalt und breitem Medium-Kern, sodass sie sich auf den ersten Blick klar von dünnen 24V-Steueradern unterscheiden.',
+      'Eigenschaften als schwebende Hover-Schublade mit Pin-Option: Das Eigenschaften-Panel öffnet sich beim Überfahren der rechten Kante oder per Bauteil-Zahnrad, schwebt ohne Verschieben des Schaltplans über dem Rand, blendet beim Verlassen mit der Maus automatisch wieder aus (mit Schutz beim Ausfüllen/Dropdown-Wahl) und lässt sich über das Pin-Symbol oben rechts dauerhaft feststellen.',
+      'Schlankere Fußzeile & Schriftfeld: Das Wort „Copyright“ wurde überall durch das kompakte „© 2026 #MAT“ ersetzt.',
+    ],
+  },
   {
     version: '1.20',
     title: 'Wasserzähler Direkt-Impuls (ohne 4–20 mA) & zentral ein-/ausblendbare 0V-Leitungen (blau-weiß)',
@@ -15,7 +26,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     changes: [
       'Wasserzähler (B1/B2/B3) Kontakt-Impuls behoben & Ausgangs-Modus ergänzt: Kontakt-Impulse schalten die DDA-Dosierpumpe ab sofort direkt ohne zwingende +24V-Hilfsverdrahtung; in den Eigenschaften wählbar zwischen „Direkter Kontakt-Impuls (ohne 4–20 mA)“, „Nur 4–20 mA“ und „Kontakt-Impuls + 4–20 mA“.',
       '0V (Null-Volt) Klemmen & blau-weiße Leitungen nachgerüstet: 24V DC Netzteil (0V-Ausgang), Klemmblöcke (umschaltbar zwischen +24V und 0V) sowie alle 24V-Bauteile verfügen über normgerechte 0V-Anschlüsse in blau-weiß.',
-      'Zentrales Ein-/Ausblenden aller 0V-Leitungen: Über die Kopfleiste („0V Ein/Aus“), die Bauteil-Bibliothek oder den Anlagen-Inspektor lassen sich alle 0V-Klemmen und blau-weißen Leitungen während des Aufbaus ausblenden oder auf Knopfdruck sichtbar machen und automatisch verbinden.',
+      'Zentrales Ein-/Ausblenden & automatischer 0V-Potentialverteiler: Über „0V Ein/Aus“ in der Kopfleiste, Bibliothek oder Inspektor werden 0V-Klemmen und blau-weiße Leitungen zentral umgeschaltet; beim Einschalten von 0V wird automatisch ein 0V-Potentialverteiler (z. B. X2) neben dem Netzteil platziert und alle 0V-Anschlüsse ohne Kabelknoten sauber darüber verteilt.',
     ],
   },
   {

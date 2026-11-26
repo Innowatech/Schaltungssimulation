@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Minus, Plus, Trash2, Unlink, X } from 'lucide-react';
 import { SimComponent } from '../engine/SimComponent';
 import { FloatProbeComponent, TankComponent } from '../engine/components/FluidComponents';
+import { TerminalBlockComponent } from '../engine/components/TerminalBlock';
 import { Connection, PortDefinition } from '../engine/types';
 import {
   ComponentObstacle,
@@ -17,6 +18,7 @@ interface WorkbenchCanvasProps {
   theme: 'dark' | 'light';
   viewMode?: 'schematic' | 'animation';
   showZeroVolt?: boolean;
+  wire24vColor?: 'blue' | 'red';
   components: SimComponent[];
   connections: Connection[];
   selectedComponentId: string | null;
@@ -46,6 +48,7 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
   theme,
   viewMode = 'schematic',
   showZeroVolt = false,
+  wire24vColor = 'blue',
   components,
   connections,
   selectedComponentId,
@@ -443,10 +446,17 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
   const isAnimationMode = viewMode === 'animation';
 
   const visibleComponents = useMemo(() => {
-    if (!isAnimationMode) return components;
-    const hiddenTypes = new Set(['power_24v', 'power_230v', 'terminal_block', 'contactor_relay']);
-    return components.filter((c) => !hiddenTypes.has(c.type));
-  }, [components, isAnimationMode]);
+    if (isAnimationMode) {
+      const hiddenTypes = new Set(['power_24v', 'power_230v', 'terminal_block', 'contactor_relay']);
+      return components.filter((c) => !hiddenTypes.has(c.type));
+    }
+    if (!showZeroVolt) {
+      return components.filter(
+        (c) => !(c instanceof TerminalBlockComponent && c.getPotentialType() === '0v')
+      );
+    }
+    return components;
+  }, [components, isAnimationMode, showZeroVolt]);
 
   const allCompById = useMemo(
     () => new Map(components.map((c) => [c.id, c])),
@@ -782,8 +792,19 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
                 (conn.voltage ?? 0) >= 100 ||
                 conn.fromPortId === 'out_230v' ||
                 conn.toPortId === 'l_230v';
-              const activeStroke = is230V ? '#F97316' : '#EF4444';
-              const pulseStroke = is230V ? '#FED7AA' : '#FCA5A5';
+              const isBlue24V = !is230V && wire24vColor === 'blue';
+              const activeStroke = is230V
+                ? '#F97316'
+                : isBlue24V
+                ? isLight
+                  ? '#2563EB'
+                  : '#3B82F6'
+                : '#EF4444';
+              const pulseStroke = is230V
+                ? '#FED7AA'
+                : isBlue24V
+                ? '#BFDBFE'
+                : '#FCA5A5';
               return (
                 <g
                   key={conn.id}
@@ -804,7 +825,7 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
                       fill="none"
                       stroke={activeStroke}
                       strokeOpacity={0.28}
-                      strokeWidth={7.5}
+                      strokeWidth={7}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
@@ -819,18 +840,26 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
                         : energized
                         ? activeStroke
                         : isHovered
-                        ? isLight
+                        ? isBlue24V
+                          ? isLight
+                            ? '#2563EB'
+                            : '#60A5FA'
+                          : isLight
                           ? '#475569'
                           : '#94A3B8'
                         : is230V
                         ? isLight
                           ? '#FB923C'
                           : '#7C2D12'
+                        : isBlue24V
+                        ? isLight
+                          ? '#93C5FD'
+                          : '#1E3A8A'
                         : isLight
                         ? '#94A3B8'
                         : '#475569'
                     }
-                    strokeWidth={isSelected ? 3.5 : energized ? 2.8 : 2.2}
+                    strokeWidth={isSelected ? 3.4 : energized ? 2.6 : 2.1}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
@@ -1056,13 +1085,19 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
               );
             }
 
-            // Fluid-Rohrleitung (Anolyt = Gelb, Katholyte = Grün, Wasser = Kräftiges Blau) + Option-C Unterbrechungslücke
+            // Fluid-Rohrleitung (deutlich dickeres Doppelrohr: Anolyt = Gelb, Katholyte = Grün, Wasser = Kräftiges Blau)
             const flowLph = conn.flowRateLph ?? 0;
             const flowing = conn.active && flowLph > 0;
             const isKat = conn.medium === 'katholyte';
             const isAno = conn.medium === 'anolyte';
-            const baseColor = isKat ? '#10B981' : isAno ? '#EAB308' : '#1D4ED8';
-            const pulseColor = isKat ? '#A7F3D0' : isAno ? '#FEF08A' : '#93C5FD';
+            const baseColor = isKat
+              ? '#10B981'
+              : isAno
+              ? '#EAB308'
+              : isLight
+              ? '#1D4ED8'
+              : '#2563EB';
+            const pulseColor = isKat ? '#A7F3D0' : isAno ? '#FEF08A' : '#DBEAFE';
             const textColor = isKat ? '#6EE7B7' : isAno ? '#FDE047' : '#60A5FA';
             const lightTextColor = isKat ? '#047857' : isAno ? '#A16207' : '#1E40AF';
 
@@ -1087,18 +1122,29 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
                     x2={m.x2}
                     y2={m.y2}
                     stroke={canvasMaskColor}
-                    strokeWidth={16}
+                    strokeWidth={22}
                     strokeLinecap="butt"
                   />
                 ))}
 
-                <path d={d} fill="none" stroke="transparent" strokeWidth={18} />
+                <path d={d} fill="none" stroke="transparent" strokeWidth={22} />
 
+                {/* Äußerer Rohrmantel (Doppelrohr-Kontur) */}
                 <path
                   d={d}
                   fill="none"
-                  stroke={isSelected ? '#F59E0B' : isLight ? '#CBD5E1' : '#1E293B'}
-                  strokeWidth={8.5}
+                  stroke={isSelected ? '#F59E0B' : isLight ? '#475569' : '#475569'}
+                  strokeWidth={14}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+
+                {/* Innenwand-Trennspalt für eindeutige Rohr-Optik */}
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={isLight ? '#E2E8F0' : '#0F172A'}
+                  strokeWidth={10}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -1108,28 +1154,20 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
                     d={d}
                     fill="none"
                     stroke={baseColor}
-                    strokeOpacity={0.28}
-                    strokeWidth={11}
+                    strokeOpacity={0.25}
+                    strokeWidth={17}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                 )}
 
+                {/* Medium-Kern im Rohr */}
                 <path
                   d={d}
                   fill="none"
-                  stroke={
-                    flowing
-                      ? baseColor
-                      : isHovered
-                      ? isLight
-                        ? '#475569'
-                        : '#64748B'
-                      : isLight
-                      ? '#94A3B8'
-                      : '#334155'
-                  }
-                  strokeWidth={4.5}
+                  stroke={baseColor}
+                  strokeOpacity={flowing ? 1 : isHovered ? 0.85 : isLight ? 0.52 : 0.62}
+                  strokeWidth={7}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -1139,8 +1177,8 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
                     d={d}
                     fill="none"
                     stroke={pulseColor}
-                    strokeWidth={2.5}
-                    strokeDasharray="8 20"
+                    strokeWidth={3.2}
+                    strokeDasharray="10 18"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     className="animate-fluid-flow pointer-events-none"
@@ -1196,6 +1234,8 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
                 pendingWire.domain === 'electrical'
                   ? pendingWire.electricalRole === '0v'
                     ? '#3B82F6'
+                    : wire24vColor === 'blue'
+                    ? '#60A5FA'
                     : '#F87171'
                   : pendingWire.domain === 'analog'
                   ? '#34D399'
@@ -1203,7 +1243,7 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
                   ? '#22D3EE'
                   : '#2563EB'
               }
-              strokeWidth={pendingWire.domain === 'fluid' ? 4 : pendingWire.domain === 'air' ? 3 : 2.5}
+              strokeWidth={pendingWire.domain === 'fluid' ? 7 : pendingWire.domain === 'air' ? 3 : 2.5}
               strokeDasharray="6 6"
               className="pointer-events-none"
             />
@@ -1342,7 +1382,7 @@ export const WorkbenchCanvas: React.FC<WorkbenchCanvasProps> = ({
 
       <div className="absolute bottom-3 right-3 flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#101826]/90 border border-[#223044] text-[11px] font-mono text-slate-400 select-none z-20 shadow-sm">
         <OfflineIndicator inline />
-        <span className="pointer-events-none">Copyright © 2026 #MAT</span>
+        <span className="pointer-events-none">© 2026 #MAT</span>
       </div>
     </main>
   );

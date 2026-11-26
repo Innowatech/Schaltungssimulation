@@ -39,6 +39,8 @@ interface TopControlBarProps {
   onChangeViewMode: (mode: 'schematic' | 'animation') => void;
   showZeroVolt: boolean;
   onToggleShowZeroVolt: () => void;
+  wire24vColor: 'blue' | 'red';
+  onToggleWire24vColor: () => void;
   isRunning: boolean;
   onToggleRun: () => void;
   onStepOneSecond: () => void;
@@ -135,6 +137,8 @@ export const TopControlBar: React.FC<TopControlBarProps> = ({
   onChangeViewMode,
   showZeroVolt,
   onToggleShowZeroVolt,
+  wire24vColor,
+  onToggleWire24vColor,
   isRunning,
   onToggleRun,
   onStepOneSecond,
@@ -653,6 +657,26 @@ export const TopControlBar: React.FC<TopControlBarProps> = ({
 
               <button
                 type="button"
+                onClick={onToggleWire24vColor}
+                title="24V-Leitungsfarbe umschalten: Blau (Firmennorm) oder Rot (Signal)"
+                aria-pressed={wire24vColor === 'blue'}
+                className={`inline-flex items-center gap-1.5 px-2 py-1.5 rounded-md text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer ${
+                  wire24vColor === 'blue'
+                    ? 'bg-[#162133] text-sky-200 border-blue-500/60 hover:bg-[#1D2B42]'
+                    : 'bg-[#162133] text-red-200 border-red-500/60 hover:bg-[#1D2B42]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`inline-block w-3.5 h-1 rounded-full shrink-0 ${
+                    wire24vColor === 'blue' ? 'bg-blue-500' : 'bg-red-500'
+                  }`}
+                />
+                <span>24V {wire24vColor === 'blue' ? 'Blau' : 'Rot'}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={onTriggerRandomFault}
                 title="Zufälligen Fehler in der Anlage aktivieren"
                 className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 transition-colors whitespace-nowrap cursor-pointer"
@@ -982,6 +1006,28 @@ export const TopControlBar: React.FC<TopControlBarProps> = ({
                 <span>Ansicht zentr.</span>
               </button>
             </div>
+            <button
+              type="button"
+              onClick={onToggleWire24vColor}
+              className="w-full inline-flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-200 bg-[#162133] border border-[#243247] hover:bg-[#1D2B42] transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className={`inline-block w-4 h-1 rounded-full ${
+                    wire24vColor === 'blue' ? 'bg-blue-500' : 'bg-red-500'
+                  }`}
+                />
+                <span>24V-Leitungsfarbe</span>
+              </span>
+              <span
+                className={`font-mono text-[11px] font-semibold ${
+                  wire24vColor === 'blue' ? 'text-blue-400' : 'text-red-400'
+                }`}
+              >
+                {wire24vColor === 'blue' ? 'Blau (Norm)' : 'Rot (Signal)'}
+              </span>
+            </button>
           </div>
 
           {/* JSON Dateien & PDF-Plan */}

@@ -37,6 +37,7 @@ import {
   SerializedCircuit,
   SimulationContext,
 } from './types';
+import { ComponentObstacle, resolveComponentPlacement } from '../utils/orthogonalRouting';
 
 interface FluidPathTrace {
   targetComponent: SimComponent | null;
@@ -460,12 +461,23 @@ export class SimulationEngine {
     );
   }
 
-  public autoConnectZeroVolt(): { created: number; missingSupply: boolean } {
+  public autoConnectZeroVolt(): {
+    created: number;
+    migratedDirectWires: number;
+    createdDistributor: boolean;
+    distributorLabel?: string;
+    missingSupply: boolean;
+  } {
     const supply = Array.from(this.components.values()).find(
       (c): c is PowerSupply24V => c instanceof PowerSupply24V
     );
     if (!supply) {
-      return { created: 0, missingSupply: true };
+      return {
+        created: 0,
+        migratedDirectWires: 0,
+        createdDistributor: false,
+        missingSupply: true,
+      };
     }
 
     const zeroBlocks = Array.from(this.components.values()).filter(
@@ -473,9 +485,158 @@ export class SimulationEngine {
         c instanceof TerminalBlockComponent && c.getPotentialType() === '0v'
     );
 
-    let created = 0;
+    // Direkt von PowerSupply24V:out_0v verdrahtete Ziel-Klemmen (ohne 0V-Verteiler) erkennen
+    const directSupplyConnIds = new Set<string>();
+    const directTargets: Array<{ comp: SimComponent; portId: string }> = [];
+    for (const c of this.connections) {
+      if (c.domain !== 'electrical') continue;
+      let targetCompId: string | null = null;
+      let targetPortId: string | null = null;
+      if (c.fromComponentId === supply.id && c.fromPortId === 'out_0v') {
+        targetCompId = c.toComponentId;
+        targetPortId = c.toPortId;
+      } else if (c.toComponentId === supply.id && c.toPortId === 'out_0v') {
+        targetCompId = c.fromComponentId;
+        targetPortId = c.fromPortId;
+      }
+      if (!targetCompId || !targetPortId) continue;
+      const targetComp = this.components.get(targetCompId);
+      if (!targetComp) continue;
+      if (targetComp instanceof TerminalBlockComponent && targetComp.getPotentialType() === '0v') {
+        continue;
+      }
+      directSupplyConnIds.add(c.id);
+      directTargets.push({ comp: targetComp, portId: targetPortId });
+    }
 
-    // 0V-Klemmblöcke ans Netzteil anschließen, falls noch nicht versorgt
+    // Alle unbeschalteten 0V-Eingänge sammeln
+    const unconnectedTargets: Array<{ comp: SimComponent; portId: string }> = [];
+    for (const comp of this.components.values()) {
+      if (comp instanceof TerminalBlockComponent && comp.getPotentialType() === '0v') continue;
+      for (const port of comp.getPorts()) {
+        if (port.domain !== 'electrical' || port.direction !== 'input') continue;
+        if (port.electricalRole !== '0v') continue;
+
+        const alreadyConnected = this.connections.some(
+          (c) =>
+            c.domain === 'electrical' &&
+            ((c.toComponentId === comp.id && c.toPortId === port.id) ||
+              (c.fromComponentId === comp.id && c.fromPortId === port.id))
+        );
+        if (!alreadyConnected) {
+          unconnectedTargets.push({ comp, portId: port.id });
+        }
+      }
+    }
+
+    const totalPendingCount = directTargets.length + unconnectedTargets.length;
+    if (totalPendingCount === 0 && zeroBlocks.length === 0) {
+      return {
+        created: 0,
+        migratedDirectWires: 0,
+        createdDistributor: false,
+        missingSupply: false,
+      };
+    }
+
+    let createdDistributor = false;
+    let distributorLabel: string | undefined;
+
+    const createZeroDistributorBlock = (minOutputs: number): TerminalBlockComponent => {
+      const usedNums = new Set<number>();
+      for (const c of this.components.values()) {
+        const match = /^X(\d+)\b/i.exec(c.label.trim());
+        if (match) usedNums.add(Number(match[1]));
+      }
+      let nextNum = 2;
+      if (!usedNums.has(1)) nextNum = 1;
+      while (usedNums.has(nextNum)) nextNum++;
+      const label = `X${nextNum} 0V-Potentialverteiler`;
+
+      const outCount = minOutputs <= 10 ? 10 : minOutputs <= 15 ? 15 : 20;
+      const newId = `comp_0v_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const block = new TerminalBlockComponent(newId, label, 0, 0);
+      block.params.potentialType = '0v';
+      block.params.outputCount = outCount;
+
+      const plusBlock = Array.from(this.components.values()).find(
+        (c): c is TerminalBlockComponent =>
+          c instanceof TerminalBlockComponent && c.getPotentialType() === '24v'
+      );
+      const preferredX = plusBlock ? plusBlock.x : supply.x;
+      const preferredY = plusBlock
+        ? plusBlock.y + plusBlock.height + 56
+        : supply.y + supply.height + 64;
+
+      const obstacles: ComponentObstacle[] = Array.from(this.components.values()).map((c) => ({
+        id: c.id,
+        x: c.x,
+        y: c.y,
+        width: c.width,
+        height: c.height,
+      }));
+      const pos = resolveComponentPlacement(
+        block.id,
+        preferredX,
+        preferredY,
+        block.width,
+        block.height,
+        obstacles,
+        40
+      );
+      block.x = pos.x;
+      block.y = pos.y;
+      this.components.set(block.id, block);
+      zeroBlocks.push(block);
+      createdDistributor = true;
+      distributorLabel = label;
+      return block;
+    };
+
+    // Falls noch kein 0V-Potentialverteiler existiert, automatisch anlegen
+    if (zeroBlocks.length === 0 && totalPendingCount > 0) {
+      createZeroDistributorBlock(totalPendingCount);
+    }
+
+    // Prüfen, ob bestehende 0V-Klemmblöcke genügend freie Klemmen bieten (ggf. auf 15/20 erweitern oder weiteren Block setzen)
+    const countFreePorts = (): number => {
+      let free = 0;
+      for (const tb of zeroBlocks) {
+        const count = tb.getOutputCount();
+        for (let i = 1; i <= count; i++) {
+          const pId = `out_${i}`;
+          const used = this.connections.some(
+            (c) =>
+              (c.fromComponentId === tb.id && c.fromPortId === pId) ||
+              (c.toComponentId === tb.id && c.toPortId === pId)
+          );
+          if (!used) free++;
+        }
+      }
+      return free;
+    };
+
+    let freeCount = countFreePorts();
+    if (freeCount < totalPendingCount) {
+      for (const tb of zeroBlocks) {
+        const cur = tb.getOutputCount();
+        if (cur < 20) {
+          const neededTotal = cur + (totalPendingCount - freeCount);
+          tb.params.outputCount = neededTotal <= 10 ? 10 : neededTotal <= 15 ? 15 : 20;
+          freeCount = countFreePorts();
+          if (freeCount >= totalPendingCount) break;
+        }
+      }
+    }
+    while (freeCount < totalPendingCount) {
+      createZeroDistributorBlock(totalPendingCount - freeCount);
+      freeCount = countFreePorts();
+    }
+
+    let created = 0;
+    let migratedDirectWires = 0;
+
+    // 0V-Klemmblöcke ans Netzteil 0V anschließen, falls noch nicht versorgt
     for (const tb of zeroBlocks) {
       const hasFeed = this.connections.some(
         (c) =>
@@ -489,8 +650,14 @@ export class SimulationEngine {
       }
     }
 
-    // Freie Ausgänge auf 0V-Klemmblöcken ermitteln
-    const freeBlockPorts: Array<{ compId: string; portId: string }> = [];
+    // Direkte Einzeldrähte am Netzteil-0V entfernen, um sie sauber über den Verteiler zu führen
+    if (directSupplyConnIds.size > 0 && zeroBlocks.length > 0) {
+      this.connections = this.connections.filter((c) => !directSupplyConnIds.has(c.id));
+      migratedDirectWires = directSupplyConnIds.size;
+    }
+
+    // Freie Ausgangsklemmen auf allen 0V-Klemmblöcken mit Weltkoordinaten sammeln
+    const freeBlockPorts: Array<{ tb: TerminalBlockComponent; portId: string; x: number; y: number }> = [];
     for (const tb of zeroBlocks) {
       const count = tb.getOutputCount();
       for (let i = 1; i <= count; i++) {
@@ -501,36 +668,54 @@ export class SimulationEngine {
             (c.toComponentId === tb.id && c.toPortId === pId)
         );
         if (!used) {
-          freeBlockPorts.push({ compId: tb.id, portId: pId });
+          const wp = tb.getPortWorldPosition(pId);
+          freeBlockPorts.push({
+            tb,
+            portId: pId,
+            x: wp?.x ?? tb.x + tb.width,
+            y: wp?.y ?? tb.y + tb.height / 2,
+          });
         }
       }
     }
 
-    // Alle unbeschalteten 0V-Eingänge auf 0V-Klemmblock oder Netzteil 0V verdrahten
-    for (const comp of this.components.values()) {
-      if (comp instanceof TerminalBlockComponent && comp.getPotentialType() === '0v') continue;
-      for (const port of comp.getPorts()) {
-        if (port.domain !== 'electrical' || port.direction !== 'input') continue;
-        if (port.electricalRole !== '0v') continue;
+    const targetsToWire = [...directTargets, ...unconnectedTargets];
+    for (const target of targetsToWire) {
+      const tPos = target.comp.getPortWorldPosition(target.portId) ?? {
+        x: target.comp.x,
+        y: target.comp.y,
+      };
+      let bestIdx = 0;
+      let bestDist = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < freeBlockPorts.length; i++) {
+        const fp = freeBlockPorts[i];
+        const dist = Math.abs(fp.x - tPos.x) + Math.abs(fp.y - tPos.y);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = i;
+        }
+      }
 
-        const alreadyConnected = this.connections.some(
-          (c) =>
-            c.domain === 'electrical' &&
-            ((c.toComponentId === comp.id && c.toPortId === port.id) ||
-              (c.fromComponentId === comp.id && c.fromPortId === port.id))
-        );
-        if (alreadyConnected) continue;
-
-        const source = freeBlockPorts.shift() ?? { compId: supply.id, portId: 'out_0v' };
-        const added = this.addConnection(source.compId, source.portId, comp.id, port.id);
-        if (added) created++;
+      const chosen = freeBlockPorts.splice(bestIdx, 1)[0];
+      const source = chosen
+        ? { compId: chosen.tb.id, portId: chosen.portId }
+        : { compId: supply.id, portId: 'out_0v' };
+      const added = this.addConnection(source.compId, source.portId, target.comp.id, target.portId);
+      if (added && !directTargets.some((d) => d.comp.id === target.comp.id && d.portId === target.portId)) {
+        created++;
       }
     }
 
-    if (created > 0) {
+    if (created > 0 || migratedDirectWires > 0 || createdDistributor) {
       this.evaluateInstant();
     }
-    return { created, missingSupply: false };
+    return {
+      created,
+      migratedDirectWires,
+      createdDistributor,
+      distributorLabel,
+      missingSupply: false,
+    };
   }
 
   private isElectricalBridgeConnection(conn: Connection): boolean {

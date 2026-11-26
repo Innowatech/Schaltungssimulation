@@ -13,6 +13,7 @@ import { WorkbenchCanvas } from './components/WorkbenchCanvas';
 import { ComponentRegistry } from './engine/ComponentRegistry';
 import { SimulationEngine } from './engine/SimulationEngine';
 import { FloatProbeComponent, TankComponent } from './engine/components/FluidComponents';
+import { TerminalBlockComponent } from './engine/components/TerminalBlock';
 import {
   EMPTY_CIRCUIT,
   loadSavedSimulations,
@@ -57,9 +58,22 @@ export default function App() {
   const [showLibrary, setShowLibrary] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
   );
-  const [showInspector, setShowInspector] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
-  );
+  const [inspectorPinned, setInspectorPinned] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('mechafluid_inspector_pinned') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [showInspector, setShowInspector] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('mechafluid_inspector_pinned') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const inspectorCloseTimerRef = useRef<number | null>(null);
+  const inspectorAwaitingEnterRef = useRef<boolean>(false);
   const [showChangelog, setShowChangelog] = useState<boolean>(false);
   const [showHtmlExportModal, setShowHtmlExportModal] = useState<boolean>(false);
   const [showPdfExportModal, setShowPdfExportModal] = useState<boolean>(false);
@@ -93,6 +107,14 @@ export default function App() {
     }
   });
 
+  const [wire24vColor, setWire24vColor] = useState<'blue' | 'red'>(() => {
+    try {
+      return localStorage.getItem('mechafluid_24v_color') === 'red' ? 'red' : 'blue';
+    } catch {
+      return 'blue';
+    }
+  });
+
   useEffect(() => {
     try {
       localStorage.setItem('mechafluid_show_0v', String(showZeroVolt));
@@ -100,6 +122,33 @@ export default function App() {
       // ignore storage errors
     }
   }, [showZeroVolt]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('mechafluid_24v_color', wire24vColor);
+    } catch {
+      // ignore storage errors
+    }
+  }, [wire24vColor]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('mechafluid_inspector_pinned', String(inspectorPinned));
+    } catch {
+      // ignore storage errors
+    }
+  }, [inspectorPinned]);
+
+  const clearInspectorCloseTimer = useCallback(() => {
+    if (inspectorCloseTimerRef.current !== null) {
+      window.clearTimeout(inspectorCloseTimerRef.current);
+      inspectorCloseTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => clearInspectorCloseTimer();
+  }, [clearInspectorCloseTimer]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('theme-light', theme === 'light');
@@ -518,16 +567,48 @@ export default function App() {
     handleDeleteComponent,
   ]);
 
-  const handleOpenProperties = useCallback((id: string) => {
-    setSelectedComponentId(id);
-    setSelectedConnectionId(null);
-    setShowFaultPanel(false);
+  const handleOpenProperties = useCallback(
+    (id: string) => {
+      clearInspectorCloseTimer();
+      inspectorAwaitingEnterRef.current = true;
+      setSelectedComponentId(id);
+      setSelectedConnectionId(null);
+      setShowFaultPanel(false);
+      setShowInspector(true);
+    },
+    [clearInspectorCloseTimer]
+  );
+
+  const openInspectorFromEdge = useCallback(() => {
+    clearInspectorCloseTimer();
+    inspectorAwaitingEnterRef.current = false;
     setShowInspector(true);
-  }, []);
+  }, [clearInspectorCloseTimer]);
+
+  const handleInspectorMouseEnter = useCallback(() => {
+    clearInspectorCloseTimer();
+    inspectorAwaitingEnterRef.current = false;
+  }, [clearInspectorCloseTimer]);
+
+  const handleInspectorMouseLeave = useCallback(() => {
+    if (inspectorPinned || inspectorAwaitingEnterRef.current) return;
+    clearInspectorCloseTimer();
+    inspectorCloseTimerRef.current = window.setTimeout(() => {
+      setShowInspector(false);
+    }, 300);
+  }, [inspectorPinned, clearInspectorCloseTimer]);
+
+  const handleToggleInspectorPin = useCallback(() => {
+    clearInspectorCloseTimer();
+    inspectorAwaitingEnterRef.current = false;
+    setInspectorPinned((prev) => !prev);
+  }, [clearInspectorCloseTimer]);
 
   const handleTriggerRandomFault = useCallback(() => {
     const item = engineRef.current?.triggerRandomFault();
     if (item) {
+      clearInspectorCloseTimer();
+      inspectorAwaitingEnterRef.current = true;
       setShowInspector(true);
       setShowFaultPanel(true);
       if (item.targetKind === 'component') {
@@ -542,7 +623,7 @@ export default function App() {
       showNotice('Keine weiteren Fehlerkandidaten verfügbar.');
     }
     forceRefresh();
-  }, [forceRefresh, showNotice]);
+  }, [clearInspectorCloseTimer, forceRefresh, showNotice]);
 
   const handleClearAllFaults = useCallback(() => {
     engineRef.current?.clearAllFaults();
@@ -556,8 +637,40 @@ export default function App() {
   }, []);
 
   const handleToggleShowZeroVolt = useCallback(() => {
-    setShowZeroVolt((prev) => !prev);
-  }, []);
+    const next = !showZeroVolt;
+    setShowZeroVolt(next);
+    const eng = engineRef.current;
+    if (!eng) return;
+
+    if (next) {
+      const res = eng.autoConnectZeroVolt();
+      if (!res.missingSupply && (res.createdDistributor || res.created > 0 || res.migratedDirectWires > 0)) {
+        markModified();
+        forceRefresh();
+        const total = res.created + res.migratedDirectWires;
+        if (res.createdDistributor && res.distributorLabel) {
+          showNotice(
+            `${res.distributorLabel} gesetzt & ${total} Null-Volt-Leitung(en) (blau-weiß) sauber verdrahtet.`
+          );
+        } else {
+          showNotice(`${total} Null-Volt-Leitung(en) (blau-weiß) über 0V-Verteiler verbunden.`);
+        }
+      }
+    } else {
+      if (selectedComponentId) {
+        const sel = eng.components.get(selectedComponentId);
+        if (sel instanceof TerminalBlockComponent && sel.getPotentialType() === '0v') {
+          setSelectedComponentId(null);
+        }
+      }
+      if (selectedConnectionId) {
+        const conn = eng.connections.find((c) => c.id === selectedConnectionId);
+        if (conn && eng.isZeroVoltConnection(conn)) {
+          setSelectedConnectionId(null);
+        }
+      }
+    }
+  }, [showZeroVolt, selectedComponentId, selectedConnectionId, forceRefresh, markModified, showNotice]);
 
   const handleAutoConnectZeroVolt = useCallback(() => {
     const eng = engineRef.current;
@@ -568,12 +681,19 @@ export default function App() {
       return;
     }
     setShowZeroVolt(true);
-    if (res.created > 0) {
+    if (res.createdDistributor || res.created > 0 || res.migratedDirectWires > 0) {
       markModified();
       forceRefresh();
-      showNotice(`${res.created} Null-Volt-Leitung(en) (blau-weiß) automatisch verbunden.`);
+      const total = res.created + res.migratedDirectWires;
+      if (res.createdDistributor && res.distributorLabel) {
+        showNotice(
+          `${res.distributorLabel} gesetzt & ${total} Null-Volt-Leitung(en) (blau-weiß) sauber verdrahtet.`
+        );
+      } else {
+        showNotice(`${total} Null-Volt-Leitung(en) (blau-weiß) über 0V-Verteiler verbunden.`);
+      }
     } else {
-      showNotice('Alle 0V-Anschlüsse sind bereits verbunden.');
+      showNotice('Alle 0V-Anschlüsse sind bereits über den 0V-Verteiler verbunden.');
     }
   }, [forceRefresh, markModified, showNotice]);
 
@@ -702,6 +822,10 @@ export default function App() {
         }}
         showZeroVolt={showZeroVolt}
         onToggleShowZeroVolt={handleToggleShowZeroVolt}
+        wire24vColor={wire24vColor}
+        onToggleWire24vColor={() =>
+          setWire24vColor((prev) => (prev === 'blue' ? 'red' : 'blue'))
+        }
         isRunning={isRunning}
         onToggleRun={() => {
           if (!isRunning && engineRef.current && !prevSnapRef.current) {
@@ -732,6 +856,8 @@ export default function App() {
         activeFaultCount={faultReports.length}
         showFaultPanel={showFaultPanel}
         onToggleFaultPanel={() => {
+          clearInspectorCloseTimer();
+          inspectorAwaitingEnterRef.current = true;
           setShowInspector(true);
           setShowFaultPanel((v) => !v);
         }}
@@ -740,7 +866,7 @@ export default function App() {
         onOpenChangelog={() => setShowChangelog(true)}
       />
 
-      <div className="flex-1 flex min-h-0 overflow-hidden">
+      <div className="flex-1 flex min-h-0 overflow-hidden relative">
         {viewMode === 'schematic' && showLibrary && (
           <ComponentLibrary
             onQuickAdd={handleQuickAdd}
@@ -755,6 +881,7 @@ export default function App() {
             theme={theme}
             viewMode={viewMode}
             showZeroVolt={showZeroVolt}
+            wire24vColor={wire24vColor}
             components={components}
             connections={connections}
             selectedComponentId={selectedComponentId}
@@ -767,11 +894,23 @@ export default function App() {
             }}
             onSelectComponent={(id) => {
               setSelectedComponentId(id);
-              if (id) setShowFaultPanel(false);
+              if (id) {
+                setShowFaultPanel(false);
+              } else if (!inspectorPinned && inspectorAwaitingEnterRef.current) {
+                clearInspectorCloseTimer();
+                inspectorAwaitingEnterRef.current = false;
+                setShowInspector(false);
+              }
             }}
             onSelectConnection={(id) => {
               setSelectedConnectionId(id);
-              if (id) setShowFaultPanel(false);
+              if (id) {
+                setShowFaultPanel(false);
+              } else if (!inspectorPinned && inspectorAwaitingEnterRef.current) {
+                clearInspectorCloseTimer();
+                inspectorAwaitingEnterRef.current = false;
+                setShowInspector(false);
+              }
             }}
             onOpenProperties={handleOpenProperties}
             onDropNewComponent={spawnComponent}
@@ -795,15 +934,23 @@ export default function App() {
           )}
 
           {viewMode === 'schematic' && !showInspector && (
-            <button
-              type="button"
-              onClick={() => setShowInspector(true)}
-              title="Eigenschaften & Diagnose einblenden"
-              className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-[#101826]/95 text-slate-200 border border-[#243247] hover:border-sky-500/60 hover:text-white shadow-lg transition-colors z-30 cursor-pointer"
-            >
-              <span>Eigenschaften</span>
-              <PanelRightOpen className="w-3.5 h-3.5 text-sky-400" />
-            </button>
+            <>
+              <div
+                onMouseEnter={openInspectorFromEdge}
+                aria-hidden="true"
+                className="absolute top-0 right-0 bottom-0 w-3 z-20"
+              />
+              <button
+                type="button"
+                onMouseEnter={openInspectorFromEdge}
+                onClick={openInspectorFromEdge}
+                title="Eigenschaften & Diagnose einblenden (Maus in rechte Ecke bewegen)"
+                className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-[#101826]/95 text-slate-200 border border-[#243247] hover:border-sky-500/60 hover:text-white shadow-lg transition-colors z-30 cursor-pointer"
+              >
+                <span>Eigenschaften</span>
+                <PanelRightOpen className="w-3.5 h-3.5 text-sky-400" />
+              </button>
+            </>
           )}
 
           {/* Live Ablauf-Kommentar-Leiste im Animationsmodus */}
@@ -912,9 +1059,19 @@ export default function App() {
             onDisconnectAllFromComponent={handleDisconnectAllFromComponent}
             onTriggerRandomFault={handleTriggerRandomFault}
             onClearAllFaults={handleClearAllFaults}
-            onCollapse={() => setShowInspector(false)}
+            onCollapse={() => {
+              clearInspectorCloseTimer();
+              inspectorAwaitingEnterRef.current = false;
+              setShowInspector(false);
+            }}
+            isPinned={inspectorPinned}
+            onTogglePin={handleToggleInspectorPin}
+            onPanelMouseEnter={handleInspectorMouseEnter}
+            onPanelMouseLeave={handleInspectorMouseLeave}
+            wire24vColor={wire24vColor}
             showZeroVolt={showZeroVolt}
             onToggleShowZeroVolt={handleToggleShowZeroVolt}
+            onEnsureZeroVoltVisible={() => setShowZeroVolt(true)}
             onAutoConnectZeroVolt={handleAutoConnectZeroVolt}
           />
         )}
@@ -923,7 +1080,7 @@ export default function App() {
       {toastMessage && (
         <div
           className={`fixed bottom-4 bg-[#141E2E] border border-sky-500/50 text-slate-100 text-xs px-3.5 py-2 rounded-md shadow-lg z-50 ${
-            viewMode === 'schematic' && showInspector ? 'right-80' : 'right-4'
+            viewMode === 'schematic' && showInspector ? 'right-[336px]' : 'right-4'
           }`}
         >
           {toastMessage}

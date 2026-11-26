@@ -2,11 +2,18 @@
 
 Alle Änderungen an diesem Projekt werden fortlaufend mit den Versionsnummern `1.0` bis `1.20` usw. dokumentiert.
 
-## [1.20] — Aktuelle Version
+## [1.21] — Aktuelle Version
+### Hinzugefügt & Verbessert
+- **24V-Farbumschalter (`Blau` / `Rot`)**: In der Kopfleiste und im Zahnrad-Menü kann die 24V-Leitungsfarbe flexibel zwischen Firmennorm (**Blau**) und Signal-Darstellung (**Rot**) umgeschaltet werden.
+- **Dicke Doppelrohr-Optik für Wasser & Fluide**: Wasser-, Anolyt- und Katholyte-Leitungen werden deutlich dicker mit Rohrmantel und Innenwandspalt gezeichnet, um sich klar von dünnen blauen 24V- und blau-weißen 0V-Leitungen abzuheben.
+- **Auto-Ausblenden für Eigenschaften inkl. Pin-Symbol**: Das Eigenschaften-Panel öffnet sich beim Fahren an den rechten Rand / auf „Eigenschaften“ sowie beim Klick auf das Bauteil-Zahnrad als schwebendes Overlay und schließt sich nach Verlassen mit der Maus wieder selbstständig (während Eingaben/Dropdowns geschützt; über das Pin-Symbol dauerhaft anheftbar).
+- **Kürzere Kennzeichnung**: Überall auf `© 2026 #MAT` ohne „Copyright“-Präfix gekürzt.
+
+## [1.20]
 ### Hinzugefügt & Behoben
 - **Wasserzähler Direkt-Impuls an DDA & Ausgangs-Modus**: Der Kontakt-Impulsausgang (`Impuls`) arbeitet jetzt direkt auch ohne externe `+24V`-Hilfsversorgung und steuert die Grundfos DDA im Impulsbetrieb zuverlässig an. Über die neue Einstellung „Ausgangs-Modus“ lässt sich gezielt **Direkter Kontakt-Impuls (ohne 4–20 mA)**, **Nur 4–20 mA** oder **Impuls + 4–20 mA** wählen.
 - **0V (Null-Volt) Klemmen & blau-weiße Verdrahtung**: Alle 24V-Bauteile, Klemmblöcke (umschaltbar `+24V` / `0V`) sowie das `24V DC Netzteil` (`0V`-Klemme) unterstützen jetzt normgerechte `0V`-Rückleiter in **blau-weiß** inkl. Polaritätsschutz.
-- **Zentrale 0V-Steuerung (`0V Ein/Aus`)**: Alle `0V`-Anschlüsse und blau-weißen Leitungen lassen sich zentral in der Kopfleiste, in der Bibliothek oder im Inspektor für einen übersichtlichen Aufbau ausblenden, wieder einblenden oder automatisch mit `0V` verdrahten.
+- **Zentrale 0V-Steuerung (`0V Ein/Aus`) & automatischer 0V-Potentialverteiler**: Alle `0V`-Anschlüsse, der `0V`-Potentialverteiler und blau-weiße Leitungen lassen sich zentral in der Kopfleiste, Bibliothek oder im Inspektor ein- und ausblenden. Beim Einschalten von `0V` wird automatisch ein eigener `0V`-Potentialverteiler (z. B. `X2`) gesetzt und alle `0V`-Leitungen ohne Kabelknoten am Netzteil sauber darüber verdrahtet.
 
 ## [1.19]
 ### Verbessert (Anlagenbau-Schaltplan PDF)
