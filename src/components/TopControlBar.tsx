@@ -353,7 +353,7 @@ export const TopControlBar: React.FC<TopControlBarProps> = ({
   const isLight = theme === 'light';
 
   return (
-    <header className="relative h-14 bg-[#101826] border-b border-[#223044] select-none shrink-0 z-30 flex items-center">
+    <header className="relative h-14 bg-[#101826] border-b border-[#223044] select-none shrink-0 z-40 flex items-center">
       {canScrollLeft && (
         <button
           type="button"
